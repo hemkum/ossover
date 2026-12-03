@@ -15,6 +15,7 @@ set -euo pipefail
 usage() {
   cat <<EOF
 usage: $(basename "$0") <engine-dir> [--strict] [--only a,b] [--skip a,b] [--list]
+       $(basename "$0") --archive <engine.tar.xz> <engine-id>
 
   <engine-dir>   engine/out/<engineId> (contains manifest.json, wine/, overlays/)
   --strict       treat WARN as FAIL
@@ -51,6 +52,51 @@ gates:
   weak_imports    WARN: weak undefined libSystem symbols in the unix modules (APIs above floor)
 EOF
 }
+
+if [ "${1:-}" = --archive ]; then
+  [ "$#" = 3 ] || { usage >&2; exit 2; }
+  exec python3 -I - "$2" "$3" <<'PY'
+import json, posixpath, re, sys, tarfile
+from urllib.parse import quote, unquote
+
+path, engine_id = sys.argv[1:3]
+seen = set()
+manifest = None
+with tarfile.open(path, "r:xz") as archive:
+    for member in archive:
+        parts = member.name.split("/")
+        if (parts[0] != engine_id or member.name in seen
+                or any(p in ("", ".", "..", ".DS_Store") or p.startswith("._") for p in parts)):
+            sys.exit("FAIL archive: unexpected, duplicate or Apple metadata member path")
+        seen.add(member.name)
+        if (member.uid, member.gid, member.uname, member.gname) != (0, 0, "root", "wheel"):
+            sys.exit("FAIL archive: ownership metadata is not normalized")
+        if member.pax_headers or archive.pax_headers or member.offset_data != member.offset + tarfile.BLOCKSIZE:
+            sys.exit("FAIL archive: extended metadata present")
+        if member.issym() or member.islnk():
+            base = posixpath.dirname(member.name) if member.issym() else ""
+            target = posixpath.normpath(posixpath.join(base, member.linkname))
+            if target.split("/")[0] != engine_id:
+                sys.exit("FAIL archive: link leaves the packaged engine")
+        elif not (member.isdir() or member.isreg()):
+            sys.exit("FAIL archive: unsupported member type")
+        if member.name == engine_id + "/manifest.json" and member.isreg():
+            if member.size > 1024 * 1024:
+                sys.exit("FAIL archive: manifest is too large")
+            manifest = archive.extractfile(member).read()
+
+if manifest is None:
+    sys.exit("FAIL archive: manifest.json missing")
+document = json.loads(manifest)
+source = document.get("source", {})
+placeholder = "https://example.invalid/ossover/" + quote(engine_id, safe="") + ".tar.xz"
+if source.get("url") != placeholder or source.get("sha256") != "TBD":
+    sys.exit("FAIL archive: embedded source must use the unpinned public placeholder")
+if re.search(r"file:\s*/|/(?:Users|home)/", unquote(json.dumps(document)), re.IGNORECASE):
+    sys.exit("FAIL archive: embedded manifest contains a local path")
+print(f"PASS archive: normalized metadata across {len(seen)} members and portable embedded manifest")
+PY
+fi
 
 ALL_GATES="layout manifest sha256sums absolute_refs minos overlay_minos rpath_self_contained dlopen macdrv_exports dllpath_prepend soname_strings i386_count ntdll_size winedmo_ffmpeg gst_plugins addons overlays wine_version codesign weak_imports"
 ENGINE="" STRICT=0 ONLY="" SKIP=""

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Adapted from highball Sources/highball/main.swift (GPL-3.0), Copyright © 2026 Gauthier Piarrette
 //   (command tree: engine/bottle/run/recipe subcommands; failure reporting on stderr)
 

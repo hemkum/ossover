@@ -113,8 +113,9 @@ echo "synthetic tree: $(find "$E" -type f | wc -l | tr -d ' ') files"
 # ---------------------------------------------------------------------------------------------
 # 2. the rpath policy, extracted from package.sh by function name
 # ---------------------------------------------------------------------------------------------
-eval "$(sed -n '/^rpaths_of()/,/^}/p; /^has_rpath()/p; /^wanted_rpaths()/,/^}/p; /^rpath_args()/,/^}/p' "$PACKAGE_SH")"
+eval "$(sed -n '/^rpaths_of()/,/^}/p; /^has_rpath()/p; /^wanted_rpaths()/,/^}/p; /^rpath_args()/,/^}/p; /^archive_engine()/,/^}/p' "$PACKAGE_SH")"
 type rpath_args >/dev/null 2>&1 || { echo "could not extract rpath_args from package.sh" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
 
 list_machos() { find "$E/wine" "$E/overlays" -type d -name '*-windows' -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do
   case "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" in cffaedfe|cefaedfe|cafebabe) printf '%s\n' "$f" ;; esac; done; }
@@ -171,7 +172,7 @@ env OSS_ID="$ENGINE_ID" OSS_VERSION="26.3.0-r1" OSS_CX_VERSION="26.3.0" \
     OSS_PATCHES="0001-use-the-real-user-name.patch 0003-ntdll-winedllpath-prepend.patch 0014-msync-unregister-early-return.patch" \
     OSS_PATCH_LIST="0001-use-the-real-user-name.patch 0003-ntdll-winedllpath-prepend.patch 0014-msync-unregister-early-return.patch" \
     OSS_PORTS="pkgconfig gettext freetype gnutls libsdl2 vulkan-headers gstreamer1" OSS_INPUTS_SHA="$(shasum -a 256 "$INPUTS_JSON" | cut -d' ' -f1)" \
-    OSS_TARBALL="/opt/ossover/engine/out/$ENGINE_ID.tar.xz" OSS_HOST_OS="selftest" OSS_SDK="selftest" OSS_CLANG="selftest" OSS_MINGW="selftest" \
+    OSS_HOST_OS="selftest" OSS_SDK="selftest" OSS_CLANG="selftest" OSS_MINGW="selftest" \
     OSS_BUILD_DATE="2026-10-14T00:00:00Z" OSS_STAMP="selftest" \
   python3 -I "$MANIFEST_PY" "$INPUTS_JSON" "$E/manifest.json" | sed 's/^/manifest.py: /'
 (cd "$E" && find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256 | sed 's|  \./|  |') > "$E/SHA256SUMS"
@@ -181,6 +182,7 @@ import json, sys
 m = json.load(open(sys.argv[1]))
 assert m["source"]["extract"] == {"strip": 1, "into": "."}, m["source"]
 assert m["source"]["sha256"] == "TBD"
+assert m["source"]["url"] == "https://example.invalid/ossover/" + m["id"] + ".tar.xz"
 assert m["capabilities"] == {"msync": True, "esync": False, "wow64": True, "macdrvExports": True, "dllPathPrepend": True, "d3dmetalHost": True}
 assert set(m["paths"]) == {"wine", "wineserver", "libWine"}
 assert not any(k.startswith("DYLD_") for k in m["baseEnv"])
@@ -214,6 +216,28 @@ p = sys.argv[1]; m = json.load(open(p)); m["minMacOS"] = "13.0"; json.dump(m, op
 PY
 if "$GATES_SH" "$E" --only overlay_minos > "$ROOT/gates-neg1.txt" 2>&1; then bad "overlay_minos should FAIL with minMacOS 13.0"; else ok "overlay_minos FAILs with manifest minMacOS 13.0"; fi
 grep -q '13.0 < 14.0' "$ROOT/gates-neg1.txt" && ok "  ... with the 14.0 floor in the message" || { bad "  ... message"; cat "$ROOT/gates-neg1.txt"; }
+cp "$ROOT/manifest.good.json" "$E/manifest.json"
+
+# Exercise the production tar writer and gate on the resulting archive.
+archive_engine "$ROOT" "$ENGINE_ID" "$ROOT/public.tar.xz"
+check "$GATES_SH" --archive "$ROOT/public.tar.xz" "$ENGINE_ID"
+python3 -I - "$E/manifest.json" <<'PY'
+import json, sys
+p = sys.argv[1]
+with open(p) as f:
+    manifest = json.load(f)
+manifest["source"]["url"] = "file:///Users/synthetic-test/engine.tar.xz"
+with open(p, "w") as f:
+    json.dump(manifest, f)
+PY
+archive_engine "$ROOT" "$ENGINE_ID" "$ROOT/local-url.tar.xz"
+if "$GATES_SH" --archive "$ROOT/local-url.tar.xz" "$ENGINE_ID" > "$ROOT/gates-private.txt" 2>&1; then
+  bad "archive gate should refuse a local source URL"
+elif grep -q 'embedded source must use the unpinned public placeholder' "$ROOT/gates-private.txt"; then
+  ok "archive gate refuses a local source URL"
+else
+  bad "archive gate rejected the fixture for an unexpected reason"; cat "$ROOT/gates-private.txt"
+fi
 cp "$ROOT/manifest.good.json" "$E/manifest.json"
 
 # negative: an overlay Mach-O built for macOS 15 → overlay_minos FAIL (the 14.0 rule would be stale)

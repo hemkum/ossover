@@ -1,5 +1,12 @@
 # Release checklist — first public release of ossover
 
+For current evidence uploads, run `python3 -I scripts/release/evidence-archive.py verify <archive>`
+and verify the companion SHA-256 before publishing. The verifier checks the tar headers and every
+internal payload checksum. To replace an older archive's metadata, checksum and inspect the
+existing archive, safely extract its already-sanitized staging tree, then run
+`python3 -I scripts/release/evidence-archive.py create <staging-directory> <new-archive>` and generate
+a new companion SHA-256. The release below records the original publication procedure.
+
 | | |
 |---|---|
 | Target | `github.com/hemkum/ossover`, public, tag `v0.1.0-alpha.1` (pre-release) |

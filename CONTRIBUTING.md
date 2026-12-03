@@ -22,11 +22,11 @@ Jump to: [Ground rules](#ground-rules) · [Ways to contribute](#ways-to-contribu
 2. **Never Apple's D3DMetal.** It is not downloaded, bundled, hashed into fixtures or linked
    from a manifest. Users import their own Game Porting Toolkit dmg with
    `ossover renderer import-gptk` and accept Apple's licence themselves.
-3. **Licences.** Code is `GPL-3.0-or-later` (every Swift file starts with an SPDX header; new
-   shell and Python scripts carry the same line);
-   recipes under `recipes/` are `CC0-1.0`; code adapted from Whisky or Highball keeps its
-   original copyright line and is listed in `NOTICE.md`. By opening a pull request you agree
-   that your contribution is offered under the same terms (inbound = outbound). There is no CLA.
+3. **Licences.** Original code contributions are `GPL-3.0-or-later` and recipes under `recipes/`
+   are `CC0-1.0`. The combined CLI is distributed under `GPL-3.0-only` because it includes Highball
+   adaptations. Code adapted from Whisky or Highball keeps its original copyright line and is
+   listed in `NOTICE.md`. By opening a pull request you agree to offer your contribution under
+   the applicable terms above. There is no CLA.
 4. **Facts, not folklore.** Frame rates come from `ossover bench` with the results directory
    attached; compatibility verdicts come from the issue form, run on real hardware; every
    CrossOver-parity claim points at evidence. If something is unknown, say so (there is a
@@ -82,8 +82,8 @@ found from the working directory or `$OSSOVER_REPO`.
 
 | Path | What lives there | Licence |
 |---|---|---|
-| `Sources/OssoverKit/` | The library: engines, renderer overlays, bottles, Wine environment, recipes, Steam depot fetch, bench harness | GPL-3.0-or-later |
-| `Sources/ossover/` | The CLI (swift-argument-parser); thin wrappers over OssoverKit | GPL-3.0-or-later |
+| `Sources/OssoverKit/` | The library: engines, renderer overlays, bottles, Wine environment, recipes, Steam depot fetch, bench harness | File-level SPDX |
+| `Sources/ossover/` | The CLI (swift-argument-parser); thin wrappers over OssoverKit | File-level SPDX, with the combined CLI under GPL-3.0-only |
 | `Tests/OssoverKitTests/`, `Tests/Fixtures/` | swift-testing suites and verbatim fixtures | GPL-3.0-or-later |
 | `engines/*.json` | Engine manifests: pinned URL + SHA-256, paths, capabilities, bundled renderers | GPL-3.0-or-later |
 | `renderers/*.json` | Renderer pack manifests (DXMT, DXVK) | GPL-3.0-or-later |
@@ -102,8 +102,9 @@ found from the working directory or `$OSSOVER_REPO`.
 - **Tests** use swift-testing (`import Testing`, `#expect`). Fixtures under `Tests/Fixtures`
   are captured verbatim (some are CRLF, as the game or Wine wrote them), so `.gitattributes`
   marks the directory `-text`. Do not "fix" their line endings.
-- **Headers.** `// SPDX-License-Identifier: GPL-3.0-or-later` on line 1; adapted code adds the
-  origin and copyright on line 2 (see `Sources/OssoverKit/Paths.swift`).
+- **Headers.** Put the SPDX identifier on line 1 of Swift files and after the shebang for scripts.
+  Highball adaptations use `GPL-3.0-only`. Original code and Whisky-only adaptations use
+  `GPL-3.0-or-later`. Adapted code retains the origin and copyright.
 - **Formatting** follows `.editorconfig`: 4 spaces for Swift, Python and C; 2 for JSON, YAML
   and `engine/*.sh`; LF everywhere.
 - **Shell** is bash with `set -euo pipefail`, must pass `bash -n`, and names the ledger row next

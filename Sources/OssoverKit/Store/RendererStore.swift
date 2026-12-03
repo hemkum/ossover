@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Adapted from highball Sources/HighballKit/EngineStore.swift (staging-then-rename install) and
 //   Sources/HighballApp/AppState.swift (hdiutil -plist parsing) (GPL-3.0), Copyright © 2026 Gauthier Piarrette
 

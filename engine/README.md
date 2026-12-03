@@ -207,8 +207,10 @@ The manifest's `source.url` is a `file://` URL to `engine/out/x64-ossover-cx26.3
 installer verifies `source.sha256`, extracts `extract` (`<id>/`) into
 `~/Library/Application Support/ossover/engines/<id>/`, strips `com.apple.quarantine`, and the
 ad-hoc signatures are enough because ossover `exec`s the engine binaries directly (plan §5,
-Gatekeeper note). To publish, copy `out/<id>/manifest.json` to `engines/<id>.json` and replace
-`source.url` with the hosted tarball URL.
+Gatekeeper note). The manifest inside the archive carries an HTTPS placeholder on the reserved
+`example.invalid` domain and a `TBD` checksum. `gates.sh --archive <engine.tar.xz> <engine-id>`
+checks the embedded manifest, tar ownership, and extended metadata. To publish, copy the local
+manifest to `engines/<id>.json` and set `source.url` to the hosted tarball URL before committing it.
 
 Runtime environment the manifest asks for (`baseEnv`, `${engine}` expanded by ossover):
 `GST_PLUGIN_SYSTEM_PATH`, `GST_REGISTRY` (per-engine registry file), `GST_PLUGIN_SCANNER`. No

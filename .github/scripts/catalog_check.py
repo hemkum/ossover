@@ -59,8 +59,8 @@ def check_source(path, src):
         if key not in src:
             fail(path, "source.%s missing" % key)
     url = str(src.get("url", ""))
-    if not (url.startswith("https://") or url.startswith("file://")):
-        fail(path, "source.url must be https:// or file://, got %r" % url)
+    if not url.startswith("https://"):
+        fail(path, "public catalog source.url must use HTTPS")
     lowered = url.lower()
     if "d3dmetal" in lowered or "gameportingtoolkit" in lowered or "game-porting" in lowered:
         fail(path, "source.url looks like Apple's D3DMetal/GPTK, which ossover never downloads")

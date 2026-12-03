@@ -1,7 +1,8 @@
 # Attribution
 
 Every third-party component ossover vendors, adapts, downloads or builds, with its author, source and licence.
-ossover's own code is GPL-3.0-or-later ([`LICENSE`](LICENSE)); recipes are CC0-1.0
+Original ossover code is GPL-3.0-or-later. The combined CLI is distributed under GPL-3.0-only
+([`LICENSE`](LICENSE)). Recipes are CC0-1.0
 ([`LICENSES/CC0-1.0.txt`](LICENSES/CC0-1.0.txt)); the short form of this list is [`NOTICE.md`](NOTICE.md). When you
 add a component, add a row here and a line in `NOTICE.md` in the same change.
 
@@ -11,10 +12,10 @@ Code and files that are checked in.
 
 | Path | What | Author | Source | Licence |
 |---|---|---|---|---|
-| `Sources/OssoverKit/**` (files whose header says "Adapted from Whisky …") | Wine process control, registry access, `winecfg -v`, RetinaMode/LogPixels, bottle settings mapping, tar, Rosetta checks | Isaac Marovitz and Whisky contributors, © 2023–2025 | <https://github.com/Whisky-App/Whisky> | GPL-3.0 |
-| `Sources/OssoverKit/**`, `Sources/ossover/**` (files whose header says "Adapted from highball …") | Engine store, resumable download, bottle model, wine runner, process table, paths, recipe runner, Steam manifest parsing, shell helpers | Gauthier Piarrette, © 2026 | <https://github.com/gauthierpiarrette/highball> | GPL-3.0 |
-| `engine/patches/0001-use-the-real-user-name.patch`, `0003-ntdll-winedllpath-prepend.patch`, `0014-msync-unregister-early-return.patch` | Patches on the CrossOver LGPL Wine tree (verbatim copies; `0003` originates from MacPorts' game-porting-toolkit `1005-ntdll-d3dmetal-env.diff`) | Gauthier Piarrette (highball-engine); MacPorts contributors | <https://github.com/gauthierpiarrette/highball-engine> | LGPL-2.1-or-later |
-| `scripts/vendor/winetricks` | winetricks at commit `f3890f67`, sha256 beside it | Winetricks contributors | <https://github.com/Winetricks/winetricks> | LGPL-2.1-or-later |
+| `Sources/OssoverKit/**` (files whose header says "Adapted from Whisky …") | Wine process control, registry access, `winecfg -v`, RetinaMode/LogPixels, bottle settings mapping, tar, Rosetta checks | Isaac Marovitz and Whisky contributors, © 2023–2025 | <https://github.com/Whisky-App/Whisky> | GPL-3.0-or-later for the Whisky material |
+| `Sources/OssoverKit/**`, `Sources/ossover/**` (files whose header says "Adapted from highball …") | Engine store, resumable download, bottle model, wine runner, process table, paths, recipe runner, Steam manifest parsing, shell helpers | Gauthier Piarrette, © 2026 | [Highball's release-era licence notice](https://github.com/gauthierpiarrette/highball/blob/03fa974bf06700e6bd713fb2ceaea4c55263a428/README.md#L157-L163) | GPL-3.0-only for the combined adaptations |
+| `engine/patches/0001-use-the-real-user-name.patch`, `0003-ntdll-winedllpath-prepend.patch`, `0014-msync-unregister-early-return.patch` | Patches on the CrossOver LGPL Wine tree (verbatim copies; `0003` originates from MacPorts' game-porting-toolkit `1005-ntdll-d3dmetal-env.diff`) | Gauthier Piarrette (highball-engine); MacPorts contributors | <https://github.com/gauthierpiarrette/highball-engine> | [LGPL-2.1-or-later](LICENSES/LGPL-2.1.txt) |
+| `scripts/vendor/winetricks` | winetricks at commit `f3890f67`, sha256 beside it | Winetricks contributors | <https://github.com/Winetricks/winetricks> | [LGPL-2.1-or-later](LICENSES/LGPL-2.1.txt) |
 | `Package.swift` dependency `swift-argument-parser` ≥ 1.5.0 | CLI argument parsing (fetched by SwiftPM, not vendored) | Apple Inc. and contributors | <https://github.com/apple/swift-argument-parser> | Apache-2.0 |
 | `docs/images/witcher3-menu-m5pro.jpg` | Screenshot, see [Screenshot credit](#screenshot-credit) | — | — | not covered by the GPL |
 

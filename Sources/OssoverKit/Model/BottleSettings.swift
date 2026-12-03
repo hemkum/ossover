@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Adapted from Whisky WhiskyKit/Sources/WhiskyKit/Whisky/BottleSettings.swift (GPL-3.0),
 //   Copyright © 2023–2025 Isaac Marovitz and Whisky contributors
 // Adapted from highball Sources/HighballKit/Bottle.swift (GPL-3.0), Copyright © 2026 Gauthier Piarrette

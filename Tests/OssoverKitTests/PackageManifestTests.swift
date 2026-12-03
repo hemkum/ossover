@@ -4,8 +4,8 @@ import Foundation
 import Testing
 @testable import OssoverKit
 
-/// The manifest `engine/package.sh` writes (through `engine/manifest.py`) must be one
-/// `EngineManifest` decodes and `EngineStore.install` accepts. The fixture is the writer's own
+/// The embedded manifest `engine/package.sh` writes (through `engine/manifest.py`) must decode
+/// as an `EngineManifest`. The fixture is the writer's own
 /// output on the synthetic tree of `engine/selftest.sh --write-fixture`, so these tests pin the
 /// contract between the packager and the Swift model (docs/rea/decisions.md 28, 29, 32).
 @Suite struct PackageManifestTests {
@@ -25,12 +25,13 @@ import Testing
     }
 
     /// The tarball is `<id>/…`, so the installer strips one component into the engine root; the
-    /// copy inside the tarball cannot know its own hash and stays unpinned.
+    /// copy inside the tarball uses an unpinned placeholder URL that shares no local path.
     @Test func sourceBlockIsAnArtifactSource() throws {
         let manifest = try EngineManifest.load(from: Fixtures.url(Self.fixture))
         #expect(manifest.source.extract == ExtractSpec(strip: 1, into: "."))
         #expect(!manifest.source.isPinned)
-        #expect(manifest.source.url.isFileURL)
+        #expect(manifest.source.url.scheme == "https")
+        #expect(manifest.source.url.host == "example.invalid")
         #expect(manifest.source.url.lastPathComponent == "x64-ossover-cx26.3-r1.tar.xz")
         #expect(manifest.source.extract?.destination(under: Fixtures.paths.engine(manifest.id)) == Fixtures.paths.engine(manifest.id))
     }

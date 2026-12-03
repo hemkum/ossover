@@ -253,7 +253,7 @@ export GIT_AUTHOR_NAME="$AUTHOR_NAME" GIT_AUTHOR_EMAIL="$AUTHOR_EMAIL"
 export GIT_COMMITTER_NAME="$AUTHOR_NAME" GIT_COMMITTER_EMAIL="$AUTHOR_EMAIL"
 SRC_HEAD=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo none)
 git -C "$OUT" commit -q --no-gpg-sign -m "Initial public release" -m "$(cat <<EOT
-ossover: a free, open-source CrossOver alternative for macOS (GPL-3.0-or-later; recipes CC0-1.0).
+ossover: a free, open-source CrossOver alternative for macOS (combined CLI GPL-3.0-only; recipes CC0-1.0).
 
 Single squashed commit exported from the private working tree with scripts/release/export-public.sh
 (source tree at $SRC_HEAD, $(date -u +%Y-%m-%d)). No history is carried over. The REA evidence
@@ -287,7 +287,8 @@ cat > "$NOTES" <<EOT
 # ossover $TAG_NAME
 
 First public cut of **ossover**, a free and open-source alternative to CrossOver for running
-Windows games on macOS (GPL-3.0-or-later; recipes and the compatibility data CC0-1.0).
+Windows games on macOS. The combined CLI is GPL-3.0-only, original ossover code is GPL-3.0-or-later,
+and recipes and compatibility data are CC0-1.0.
 
 ## What works today (verified on an Apple M5 Pro, macOS 26.7.1)
 

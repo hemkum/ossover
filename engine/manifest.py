@@ -24,7 +24,7 @@ runtime ignores them; the rpath rule carries the tree [L-12, L-54].
 """
 import json
 import os
-import pathlib
+from urllib.parse import quote
 import re
 import sys
 
@@ -148,7 +148,6 @@ def build_manifest(inputs, env, engine_root):
     if b("OSS_HAS_SCANNER"):
         base_env["GST_PLUGIN_SCANNER"] = "${engine}/wine/libexec/gstreamer-1.0/gst-plugin-scanner"
 
-    tarball = env.get("OSS_TARBALL") or os.path.join(os.path.dirname(engine_root), env["OSS_ID"] + ".tar.xz")
     overlay_floor = env.get("OSS_OVERLAY_MIN_MACOS") or None
     closure_floor = env.get("OSS_CLOSURE_MIN_MACOS") or None
     closure_above = int(env.get("OSS_CLOSURE_ABOVE", "0") or 0)
@@ -165,9 +164,10 @@ def build_manifest(inputs, env, engine_root):
         "minMacOS": env["OSS_MIN_MACOS"],
         "requires": ["rosetta2"],
         # The tarball is `<id>/...`, so strip 1 into "." lands wine/ and overlays/ at the engine
-        # root (ExtractSpec). sha256 stays TBD until package.sh has hashed the tarball.
+        # root (ExtractSpec). The embedded manifest carries an unpinned public placeholder.
+        # After archiving, package.sh adds the local URL and measured digest to the install copy.
         "source": {
-            "url": pathlib.Path(tarball).resolve().as_uri(),
+            "url": "https://example.invalid/ossover/" + quote(env["OSS_ID"], safe="") + ".tar.xz",
             "sha256": "TBD",
             "license": "LGPL-2.1-or-later (Wine; bundled components listed under components[])",
             "extract": {"strip": 1, "into": "."},

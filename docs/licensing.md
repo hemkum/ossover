@@ -4,25 +4,23 @@ What is licensed how, and why. The short list is [`NOTICE.md`](../NOTICE.md); th
 components is [`ATTRIBUTION.md`](../ATTRIBUTION.md). This document is not legal advice; it explains the choices the
 project made and the obligations it took on.
 
-## ossover itself: GPL-3.0-or-later
+## ossover source and the combined CLI
 
-All code in this repository (`Sources/`, `Tests/`, `engine/*.sh`, `engine/manifest.py`, `scripts/probes/`) is
-licensed under the GNU General Public License, version 3 or (at your option) any later version. Every Swift file
-carries `// SPDX-License-Identifier: GPL-3.0-or-later`.
+Original ossover code is licensed under GPL-3.0-or-later, as is the upstream Whisky material used here.
+Files adapted from Highball are marked GPL-3.0-only in line with Highball's published GPL-3.0 terms.
+The combined CLI is distributed under GPL-3.0-only. File-level SPDX headers record the applicable terms.
 
 Why GPL and not MIT/Apache like PhotoCraft:
 
 1. **Reuse.** The fastest honest way to a working Wine front end on macOS was to adapt code from
    [Whisky](https://github.com/Whisky-App/Whisky) (WhiskyKit) and [highball](https://github.com/gauthierpiarrette/highball)
-   (HighballKit), both GPL-3.0. Adapted code keeps its copyright line in the file header; GPL-3.0-or-later is the
-   licence that lets it live alongside new code without a relicensing negotiation.
+   (HighballKit). Adapted code keeps its copyright line in the file header. GPL version 3 is common to both
+   upstreams and original ossover code.
 2. **The point of the project is that it stays open.** ossover exists because the useful parts of CrossOver are LGPL
    and the rest is not. Copyleft on the front end keeps a fork from re-closing what the evidence pass opened.
-3. **"or later"** keeps the option of moving to a future GPL version and avoids a licence-version conflict with
-   dependencies that are "GPL-3.0-or-later" themselves.
+3. **"or later"** preserves the option of using original code under a future GPL version.
 
-Contributions are accepted under the same terms (inbound = outbound): GPL-3.0-or-later for code, CC0-1.0 for
-recipes. No CLA.
+Original contributions are accepted under GPL-3.0-or-later for code and CC0-1.0 for recipes. No CLA.
 
 GPL-3.0 is compatible with everything ossover links or executes: Apache-2.0 (swift-argument-parser, MoltenVK), MIT
 (DXMT 0.80, DepotDownloader), zlib (DXVK), MPL-2.0 (wine-gecko) and the LGPL components below. ossover does not link
@@ -110,11 +108,11 @@ the fact a CrossTie establishes (cited by ledger row).
 
 | What | Licence | File |
 |---|---|---|
-| ossover code (`Sources/`, `Tests/`, `engine/*.sh`, `engine/manifest.py`, `scripts/probes/`) | GPL-3.0-or-later | [`LICENSE`](../LICENSE) |
-| Code adapted from Whisky / highball | GPL-3.0 (compatible; headers kept) | [`NOTICE.md`](../NOTICE.md) |
+| Original ossover code | GPL-3.0-or-later | [`LICENSE`](../LICENSE) |
+| Whisky material | GPL-3.0-or-later | [`NOTICE.md`](../NOTICE.md) |
+| Files adapted from Highball and combined CLI | GPL-3.0-only | [`NOTICE.md`](../NOTICE.md) |
 | Recipes, schema, compatibility data (`recipes/`) | CC0-1.0 | [`LICENSES/CC0-1.0.txt`](../LICENSES/CC0-1.0.txt) |
-| Engine patches (`engine/patches/`) | LGPL-2.1-or-later | patch headers |
-| Vendored winetricks (`scripts/vendor/`) | LGPL-2.1-or-later | [`scripts/vendor/README.md`](../scripts/vendor/README.md) |
+| Engine patches (`engine/patches/`) and vendored winetricks (`scripts/vendor/`) | LGPL-2.1-or-later | [`LICENSES/LGPL-2.1.txt`](../LICENSES/LGPL-2.1.txt) and upstream headers |
 | Documentation (`docs/`, `README.md`, …), except the screenshot in `docs/images/` (© CD PROJEKT S.A., see [`ATTRIBUTION.md`](../ATTRIBUTION.md)) and the REA evidence records (a release asset, partly derived from third-party binaries; see its `README.txt` / `EXCLUDED.txt`) | GPL-3.0-or-later (same as the code) | [`LICENSE`](../LICENSE) |
 | Engines ossover downloads or builds | LGPL-2.1-or-later + per-component (see table) | engine `manifest.json` → `licenses`, `components` |
 | D3DMetal | Apple's licence, accepted by the user, never redistributed | `$OSSOVER_HOME/licenses/` |

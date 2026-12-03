@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Adapted from highball Scripts/mark-builtin.py (GPL-3.0), Copyright © 2026 Gauthier Piarrette
 // (the inverse of that script, plus detection).
 

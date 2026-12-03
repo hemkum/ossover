@@ -28,15 +28,14 @@
 #      script dies when neither exists, see privacy-re.sh) and refuses to package on any hit.
 #   4. Writes README.txt, MANIFEST.txt (sha256, size, rewritten?, path), EXCLUDED.txt and
 #      SHA256SUMS into the archive root; builds <out>/docs-rea-evidence-crossover-<ver>.tar.xz
-#      (sorted members, no AppleDouble / xattr noise); writes <archive>.sha256 and
+#      (sorted USTAR members with normalized ownership, no xattrs); writes <archive>.sha256 and
 #      <archive>.manifest.txt beside it; prints the sha256 and the manifest.
 #
 # Usage
 #   scripts/release/package-evidence.sh [--out DIR] [--evidence DIR] [--version 26.3.0]
 #       [--exclude ERE] [--user NAME] [--dry-run] [--keep-tmp]
 #
-#   --out DIR        where the archive goes (default: <repo>/dist; *.tar.xz is gitignored, add
-#                    /dist/ to .gitignore or keep --out outside the checkout)
+#   --out DIR        where the archive goes (default: <repo>/dist, which is ignored)
 #   --evidence DIR   source directory (default: <repo>/docs/rea/evidence)
 #   --version V      CrossOver version in the archive name (default: 26.3.0)
 #   --exclude ERE    file-name exclusion pattern (default above)
@@ -48,7 +47,7 @@
 #   OSSOVER_PRIVACY_RE   identity regex to use instead of <repo>/local/privacy-patterns.txt
 #
 # Nothing here touches the network or GitHub: attaching the archive to the release is the
-# operator's step (docs/release-checklist.md). Needs bash 3.2+, perl, tar (bsdtar or GNU), xz,
+# operator's step (docs/release-checklist.md). Needs bash 3.2+, perl, Python 3, and
 # shasum. Print-only reminders at the end show the `gh release upload` form to run by hand.
 
 set -euo pipefail
@@ -87,7 +86,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-for tool in perl tar xz shasum find sort; do
+for tool in perl python3 shasum find sort; do
   command -v "$tool" >/dev/null 2>&1 || die "missing tool: $tool"
 done
 [ -d "$EVIDENCE" ] || die "evidence directory not found: $EVIDENCE"
@@ -160,21 +159,21 @@ done < "$LIST"
 [ "$n_in" -gt 0 ] || die "every file was excluded; check --exclude"
 
 # ---- verification: the staged tree must carry no trace of the operator ----------------------
-if grep -rInE -e '\\?/Users\\?/'"$USER_NAME" -e "-Users-$USER_NAME-" "$TOP/evidence" | cut -c1-200 | head -20 | grep .; then
-  die "operator path survived the rewrite (see lines above); fix the rewrite rules before packaging"
+if grep -rIFq -e "/Users/$USER_NAME" -e "\\/Users\\/$USER_NAME" -e "-Users-$USER_NAME-" "$TOP/evidence"; then
+  die "operator path survived the rewrite; fix the rewrite rules before packaging"
 fi
-if [ -n "${HOME:-}" ] && grep -rIlF -- "$HOME" "$TOP/evidence" | grep .; then
-  die "HOME path survived the rewrite in the files above"
+if [ -n "${HOME:-}" ] && grep -rIFq -- "$HOME" "$TOP/evidence"; then
+  die "HOME path survived the rewrite"
 fi
 # The bare user name as a word (ls -l owner columns, prompts, …): nothing may survive.
-if grep -rInwF -- "$USER_NAME" "$TOP/evidence" | cut -c1-200 | head -20 | grep .; then
-  die "the user name '$USER_NAME' survived as a bare word (lines above); add a rewrite rule or scrub the source file"
+if grep -rIwFq -- "$USER_NAME" "$TOP/evidence"; then
+  die "the operator name survived as a bare word; add a rewrite rule or scrub the source file"
 fi
 # Generic secret shapes (bracketed so this script never matches itself) + <user>@ + the operator's
 # identity literals from local/privacy-patterns.txt or OSSOVER_PRIVACY_RE (never written here).
-SECRET_RE='ghp[_]|github[_]pat_|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|PRIVATE[ ]KEY|'"$USER_NAME"'@|'"$IDENTITY_RE"
-if grep -rIniE -- "$SECRET_RE" "$TOP/evidence" | cut -c1-200 | head -20 | grep .; then
-  die "secret/identity pattern hit in the staged evidence (lines above); exclude or scrub the file"
+SECRET_RE='ghp[_]|github[_]pat_|sk-[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|PRIVATE[ ]KEY|'"$IDENTITY_RE"
+if grep -rIiFq -- "$USER_NAME@" "$TOP/evidence" || grep -rIiEq -- "$SECRET_RE" "$TOP/evidence"; then
+  die "secret or identity pattern hit in the staged evidence; review the local source before packaging"
 fi
 
 # ---- archive-root files ----------------------------------------------------------------------
@@ -238,8 +237,6 @@ EOT
 
 (cd "$TOP" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0' | xargs -0 shasum -a 256 > SHA256SUMS)
 
-if command -v xattr >/dev/null 2>&1; then xattr -cr "$STAGE" 2>/dev/null || true; fi
-
 info "staged: $n_in files ($bytes_in bytes), $n_rw rewritten, $n_ex excluded by name"
 info ""
 info "== EXCLUDED.txt =="
@@ -257,16 +254,7 @@ fi
 # ---- tarball ----------------------------------------------------------------------------------
 mkdir -p "$OUT"
 ARCHIVE="$OUT/$NAME.tar.xz"
-MEMBERS="$STAGE/members.txt"
-(cd "$STAGE" && find "$NAME" | LC_ALL=C sort) > "$MEMBERS"
-TAR_NORECURSE=--no-recursion
-TAR_EXTRA=""
-if tar --version 2>/dev/null | grep -qi bsdtar; then
-  TAR_NORECURSE=-n
-  if tar --help 2>&1 | grep -q -- '--no-xattrs'; then TAR_EXTRA="--no-xattrs"; fi
-fi
-# shellcheck disable=SC2086
-(cd "$STAGE" && COPYFILE_DISABLE=1 tar -cf - $TAR_NORECURSE $TAR_EXTRA -T "$MEMBERS") | xz -T0 -6 > "$ARCHIVE"
+python3 -I "$SCRIPT_DIR/evidence-archive.py" create "$TOP" "$ARCHIVE"
 (cd "$OUT" && shasum -a 256 "$NAME.tar.xz" > "$NAME.tar.xz.sha256")
 cp "$TOP/MANIFEST.txt" "$OUT/$NAME.manifest.txt"
 ARCHIVE_SIZE=$(wc -c < "$ARCHIVE" | tr -d ' ')

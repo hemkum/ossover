@@ -2,7 +2,8 @@
 
 ossover is a free, open-source CrossOver alternative for Apple Silicon Macs: a Swift 6 package (`OssoverKit` library +
 `ossover` CLI), shell scripts that build a Wine engine from CodeWeavers' LGPL sources, CC0 JSON recipes, and an
-evidence ledger from a reverse-engineering pass on CrossOver 26.3.0. Licence GPL-3.0-or-later; recipes CC0-1.0. The
+evidence ledger from a reverse-engineering pass on CrossOver 26.3.0. The combined CLI is GPL-3.0-only. Original
+code is GPL-3.0-or-later and recipes are CC0-1.0. The
 product name is written **ossover**, lowercase, everywhere. Read this file first, then the directory you are about to
 touch.
 
@@ -119,8 +120,9 @@ engineering them. ossover's rule set:
   the licence acceptance.
 - **Every download is pinned** by URL + SHA-256 in a manifest; `EngineStore`/`RendererStore` refuse `"sha256": "TBD"`.
   Pin on first download, record the `tar tf` layout in the manifest `notes`.
-- **Licence headers.** Every Swift file starts with `// SPDX-License-Identifier: GPL-3.0-or-later`. Code adapted
-  from Whisky or highball keeps the `Adapted from … Copyright …` lines. New third-party components get a row in
+- **Licence headers.** Every Swift file starts with an SPDX identifier. Highball adaptations use `GPL-3.0-only`
+  and original code and Whisky-only adaptations use `GPL-3.0-or-later`. Keep the `Adapted from … Copyright …`
+  lines. New third-party components get a row in
   `ATTRIBUTION.md` and `NOTICE.md` in the same change. Recipes carry `"license": "CC0-1.0"`.
 - **No `DYLD_*` variables** in any environment handed to Wine (the evidence: CrossOver never sets them and a hardened
   runtime ignores them). No `cs.allow-dyld-environment-variables` or `cs.allow-jit` entitlement.

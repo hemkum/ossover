@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: GPL-3.0-only
 // Adapted from highball Sources/HighballKit/UserFolders.swift and WineRunner.swift (wineboot, setDpi)
 //   (GPL-3.0), Copyright © 2026 Gauthier Piarrette
 // Adapted from Whisky WhiskyKit/Sources/WhiskyKit/Wine/Wine.swift (GPL-3.0),

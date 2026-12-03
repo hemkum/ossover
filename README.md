@@ -11,7 +11,7 @@
   <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white">
   <img alt="macOS 15+" src="https://img.shields.io/badge/macOS-15%2B-000000?style=flat-square&logo=apple&logoColor=white">
   <img alt="Apple Silicon" src="https://img.shields.io/badge/Apple%20Silicon-M1%20and%20later-2f7bf5?style=flat-square">
-  <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-3a3a3a?style=flat-square">
+  <img alt="CLI license: GPL-3.0-only" src="https://img.shields.io/badge/CLI%20license-GPL--3.0--only-3a3a3a?style=flat-square">
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-d69e2e?style=flat-square">
 </p>
 
@@ -222,7 +222,7 @@ The most useful contributions right now:
 - **Engine builds** on other macOS versions, and failures of `engine/gates.sh`.
 - **Bug reports** with the bottle log attached.
 
-`swift test` must pass; it needs no Wine. Code is GPL-3.0-or-later with SPDX headers; recipes are CC0.
+`swift test` must pass; it needs no Wine. Source files use SPDX headers and recipes are CC0.
 
 ## Security
 
@@ -235,12 +235,13 @@ public issue.
 
 ## Licence
 
-ossover is licensed under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`).
+The combined ossover CLI is distributed under the [GNU General Public License v3.0](LICENSE)
+(`GPL-3.0-only`). Original ossover code is available under `GPL-3.0-or-later`.
 Copyright © 2026 Hemant ([hemkum](https://github.com/hemkum)) and the ossover contributors.
 
 Recipes and the compatibility data under [`recipes/`](recipes/) are dedicated to the public domain under
 [CC0 1.0](LICENSES/CC0-1.0.txt). Code adapted from [Whisky](https://github.com/Whisky-App/Whisky) and
-[highball](https://github.com/gauthierpiarrette/highball) (both GPL-3.0) keeps its copyright notice in the file
+[highball](https://github.com/gauthierpiarrette/highball) keeps its copyright and licence notice in the file
 header, as listed in [`NOTICE.md`](NOTICE.md). Every component ossover downloads, builds or vendors, with its licence,
 is tabled in [`ATTRIBUTION.md`](ATTRIBUTION.md); why the licences are what they are, what the LGPL asks of the engine,
 and why D3DMetal is never redistributed are explained in [`docs/licensing.md`](docs/licensing.md).

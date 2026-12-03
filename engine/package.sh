@@ -698,7 +698,6 @@ env OSS_ID="$ENGINE_ID" OSS_VERSION="$CX_VERSION-r$REV" OSS_CX_VERSION="$CX_VERS
     OSS_DXMT_VERSION="$DXMT_VER" OSS_MONO_VERSION="$MONO_VER" OSS_GECKO_VERSION="$GECKO_VER" \
     OSS_GST_COUNT="$GST_COUNT" OSS_PATCHES="${APPLIED_PATCHES# }" OSS_PATCH_LIST="$PATCH_LIST" \
     OSS_PORTS="$TC_PORTS" OSS_INPUTS_SHA="$(sha256_of "$INPUTS_JSON")" \
-    OSS_TARBALL="$TARBALL" \
     OSS_HOST_OS="$(sw_vers -productVersion 2>/dev/null || echo '?')" \
     OSS_SDK="$(xcrun --show-sdk-version 2>/dev/null || echo '?')" \
     OSS_CLANG="$(clang --version 2>/dev/null | head -1)" \
@@ -722,14 +721,22 @@ phase "sha256sums"
 # ---------------------------------------------------------------------------------------------
 # 12. tarball + sidecar, then the out-dir manifest gets its file:// source
 # ---------------------------------------------------------------------------------------------
-if [ "$TAR" = 1 ]; then
-  rm -f "$TARBALL" "$TARBALL.sha256"
+archive_engine() {
+  local root=$1 engine_id=$2 output=$3
+  local tar_flags=(--format ustar --uid 0 --gid 0 --uname root --gname wheel
+    --no-xattrs --no-acls --no-fflags --no-mac-metadata)
   if have xz; then
     # multi-threaded xz (Homebrew); bsdtar's built-in liblzma is single-threaded
-    tar -cf - -C "$OUT" "$ENGINE_ID" | xz -T0 -6 > "$TARBALL"
+    COPYFILE_DISABLE=1 /usr/bin/tar "${tar_flags[@]}" -cf - -C "$root" "$engine_id" | xz -T0 -6 > "$output"
   else
-    tar -cJf "$TARBALL" -C "$OUT" "$ENGINE_ID"
+    COPYFILE_DISABLE=1 /usr/bin/tar "${tar_flags[@]}" -cJf "$output" -C "$root" "$engine_id"
   fi
+}
+if [ "$TAR" = 1 ]; then
+  pending_tarball="$TMP/$ENGINE_ID.tar.xz"
+  archive_engine "$OUT" "$ENGINE_ID" "$pending_tarball"
+  "$ENGINE_DIR/gates.sh" --archive "$pending_tarball" "$ENGINE_ID"
+  mv "$pending_tarball" "$TARBALL"
   (cd "$OUT" && shasum -a 256 "$ENGINE_ID.tar.xz" > "$ENGINE_ID.tar.xz.sha256")
   TAR_SHA=$(cut -d' ' -f1 < "$TARBALL.sha256")
   TAR_SIZE=$(wc -c < "$TARBALL" | tr -d ' ')
@@ -737,11 +744,12 @@ if [ "$TAR" = 1 ]; then
   # The manifest inside the tarball cannot know the tarball's own hash, so it carries
   # `source.sha256: "TBD"` (the unpinned placeholder ArtifactSource accepts); the copy in the out
   # dir gets the real hash and size so `ossover engine install engine/out/<id>/manifest.json`
-  # can verify and extract it. url and extract {strip 1, into "."} were set by manifest.py.
-  python3 -I - "$E/manifest.json" "$TAR_SHA" "$TAR_SIZE" <<'PY'
-import json, sys
-mp, sha, size = sys.argv[1:4]
+  # can verify and extract it from the local machine.
+  python3 -I - "$E/manifest.json" "$TAR_SHA" "$TAR_SIZE" "$TARBALL" <<'PY'
+import json, pathlib, sys
+mp, sha, size, tarball = sys.argv[1:5]
 m = json.load(open(mp))
+m["source"]["url"] = pathlib.Path(tarball).resolve().as_uri()
 m["source"]["sha256"] = sha
 m["source"]["size"] = int(size)
 with open(mp, "w") as f:
