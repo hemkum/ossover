@@ -102,8 +102,10 @@ jobs:
       - name: swift build
         run: swift build
 
+      # Process-based tests stalled when run concurrently on the hosted macOS runner.
       - name: swift test
-        run: swift test
+        timeout-minutes: 5
+        run: swift test --no-parallel
 
       # The Swift decoders over the same files the Python step checked: engine manifests
       # through the hidden validate-manifest subcommand, then the catalog listings and the
