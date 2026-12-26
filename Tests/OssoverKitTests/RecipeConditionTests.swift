@@ -133,7 +133,8 @@ import Testing
     func shippedRecipesAndSchema() throws {
         for name in ["witcher3", "witcher3-dxvk", "witcher3-vcrun", "steam"] {
             let recipe = try Recipe.load(from: Fixtures.repoRoot.appending(path: "recipes/\(name).json"))
-            #expect(recipe.status == .untested, Comment(rawValue: name))
+            // steam.json has a dated report from the 2026-12-04 run of the app's Steam setup.
+            #expect(recipe.status == (name == "steam" ? .partial : .untested), Comment(rawValue: name))
         }
         let schema = try JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.repoRoot.appending(path: "recipes/_schema.json"))) as? [String: Any]
         let properties = schema?["properties"] as? [String: Any]

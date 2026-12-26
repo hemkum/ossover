@@ -145,9 +145,20 @@ public enum WineServer {
     }
 
     /// `pid 4242 /…/wineloader64 C:\…\notepad.exe; pid 4243 /…/wineserver`: the entries by pid,
-    /// environment words stripped. Pure.
+    /// environment words stripped, secret argument values (an Epic game token) redacted. Pure.
     public static func describe(_ entries: [ProcessEntry]) -> String {
-        entries.sorted { $0.pid < $1.pid }.map { "pid \($0.pid) \($0.commandWithoutEnvironment)" }.joined(separator: "; ")
+        entries.sorted { $0.pid < $1.pid }.map { entry in
+            let words = entry.commandWithoutEnvironment.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+            // ps joins argv with spaces, so a secret value with a space (an Epic display name) spans
+            // words: the words after a redacted one are dropped up to the next `-` flag.
+            var hiding = false
+            let shown = zip(words, SecretArguments.redact(words)).compactMap { word, safe -> String? in
+                if hiding, !word.hasPrefix("-") { return nil }
+                hiding = word != safe
+                return safe
+            }
+            return "pid \(entry.pid) \(shown.joined(separator: " "))"
+        }.joined(separator: "; ")
     }
 
     /// The clause every busy-prefix error ends with — what is alive and how to end it — for a

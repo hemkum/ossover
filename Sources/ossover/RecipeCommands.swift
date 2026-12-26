@@ -17,7 +17,7 @@ struct RecipeCommand: AsyncParsableCommand {
         @Flag(help: "Print JSON.") var json = false
 
         func run() async throws {
-            let recipes = try Catalog.recipes(in: try RepoRoot.require())
+            let recipes = try Catalog.recipes(in: try ResourceLocator.require())
             if json { return try Console.json(recipes.map(\.recipe)) }
             Console.table(["ID", "Title", "Requires", "Steps", "File"], recipes.map { entry in
                 let requires = entry.recipe.requires.capabilities + entry.recipe.requires.renderers.map(\.rawValue)
@@ -38,12 +38,12 @@ struct RecipeCommand: AsyncParsableCommand {
         func run() async throws {
             let paths = global.paths
             let recipe = try Catalog.recipe(self.recipe)
-            let session = try BottleSession.open(bottle, paths: paths)
+            let session = try PlaySession.open(bottle, paths: paths)
             let installed = Set(session.availablePacks().map(\.kind)).union([.wined3d])
             // Paths under %USERPROFILE% depend on the Windows user wineboot created (`crossover`
             // on CrossOver-derived engines, the login name elsewhere), so the prefix is booted
             // before planning; a dry run on an unbooted prefix plans with the engine's expected name.
-            if recipe.usesUserProfile, !dryRun { try await session.ensurePrefix() }
+            if recipe.usesUserProfile, !dryRun { try await session.ensurePrefix(log: Console.logger) }
             let userName = Prefix.userName(layout: session.layout, engine: session.engine)
             if recipe.usesUserProfile, !session.layout.prefixInitialised {
                 Console.note("prefix not booted; %USERPROFILE% is planned for user \(userName)")
@@ -59,7 +59,7 @@ struct RecipeCommand: AsyncParsableCommand {
 
             var wine: (any RecipeWineOperations)?
             if actions.contains(where: \.needsWine) {
-                try await session.ensurePrefix()
+                try await session.ensurePrefix(log: Console.logger)
                 wine = WineRecipeOperations(runner: session.runner, paths: paths, streamWinetricks: !quiet)
             }
             let report = try await RecipeEngine.apply(actions, recipe: recipe, bottle: session.bottle, engine: session.engine,

@@ -20,6 +20,8 @@ DOTTED = re.compile(r"^[0-9]+(\.[0-9]+)+$")
 ID_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$")
 OVERRIDE_RE = re.compile(r"^[^=]+=.*$")
 CAPS = {"msync", "esync", "wow64", "macdrvExports", "dllPathPrepend", "d3dmetalHost"}
+# Newer capabilities default to false when absent (EngineCapabilities decodeIfPresent).
+OPTIONAL_CAPS = {"macdrvRemoteLayer"}
 RENDERER_KINDS = {"dxmt", "dxvk", "d3dmetal", "wined3d"}
 LAYOUT_KEYS = {"unix", "pe", "pe32"}
 problems = []
@@ -107,9 +109,10 @@ def check_engine(path, doc):
             and all(is_relative(v) for v in paths.values())):
         fail(path, "paths must have exactly wine, wineserver and libWine as relative paths")
     caps = doc.get("capabilities")
-    if not (isinstance(caps, dict) and set(caps) == CAPS
+    if not (isinstance(caps, dict) and CAPS <= set(caps) <= CAPS | OPTIONAL_CAPS
             and all(isinstance(v, bool) for v in caps.values())):
-        fail(path, "capabilities must be exactly the booleans %s" % ", ".join(sorted(CAPS)))
+        fail(path, "capabilities must be the booleans %s, optionally %s"
+             % (", ".join(sorted(CAPS)), ", ".join(sorted(OPTIONAL_CAPS))))
     env = doc.get("baseEnv", {})
     if not (isinstance(env, dict)
             and all(isinstance(k, str) and isinstance(v, str) for k, v in env.items())):

@@ -1,0 +1,13 @@
+{
+  "schema": "ossover.tool/1",
+  "id": "steam-setup",
+  "version": "2024-05-20",
+  "license": "proprietary",
+  "source": {
+    "url": "https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe",
+    "sha256": "7d3654531c32d941b8cae81c4137fc542172bfa9635f169cb392f245a0a12bcb",
+    "size": 2380800,
+    "license": "proprietary"
+  },
+  "notes": "Valve's Windows Steam installer (Nullsoft, 32-bit), from Valve's own CDN. The app downloads it once into <OSSOVER_HOME>/downloads/SteamSetup.exe and runs it in the shared 'steam' bottle with /S (SteamClient.setUp). Ossover does not redistribute it. Pinned 2026-12-04 from a real download: HTTP 200, content-length 2380800, last-modified Mon, 20 May 2024 22:23:49 GMT, etag \"664bcd75-245400\". file: PE32 executable (GUI) Intel 80386, Nullsoft Installer self-extracting archive. The Authenticode signature was not checked (no tool on this Mac). When Valve replaces the file, the download fails the SHA-256 check and the app asks the user to report it; it never runs an unverified installer. The installer is a bootstrapper: Steam's first start downloads the full client from Valve."
+}

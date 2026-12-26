@@ -1,0 +1,6 @@
+[cli] INFO: Preparing download for "Example Quest" (ExampleQuest)...
+[Core] INFO: Install path: /Users/x/Library/Application Support/ossover/bottles/epic/prefix/drive_c/Games/ExampleQuest
+[cli] INFO: Download size: 1024.00 MiB (Compression savings: 2.1%)
+[DLManager] INFO: = Progress: 12.50% (100/800), Running for 00:00:10, ETA: 00:01:10
+[DLManager] INFO:  - Downloaded: 128.00 MiB, Written: 130.00 MiB
+[DLManager] INFO: = Progress: 37.25% (298/800), Running for 00:00:30, ETA: 00:00:50

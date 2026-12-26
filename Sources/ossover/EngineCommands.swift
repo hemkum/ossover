@@ -33,7 +33,7 @@ struct EngineCommand: AsyncParsableCommand {
         }
 
         func listCatalog() throws {
-            let manifests = try EngineStore.catalog(in: RepoRoot.engines(in: try RepoRoot.require()))
+            let manifests = try EngineStore.catalog(in: ResourceLocator.engines(in: try ResourceLocator.require()))
             if json { return try Console.json(manifests) }
             let store = EngineStore(paths: global.paths)
             Console.table(["ID", "Wine", "Min macOS", "Pinned", "Installed", "Source"], manifests.map {

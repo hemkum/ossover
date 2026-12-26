@@ -16,6 +16,7 @@ import Testing
             + "[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]\r\n"
             + "\"RetinaMode\"=\"y\"\r\n"
             + "\"CaptureDisplaysForFullscreen\"=\"n\"\r\n"
+            + "\"UsePreciseScrolling\"=\"y\"\r\n"
             + "\r\n"
             + "[HKEY_CURRENT_USER\\Control Panel\\Desktop]\r\n"
             + "\"LogPixels\"=dword:00000060\r\n"

@@ -100,12 +100,17 @@ public enum Prefix {
     ///   (`get_config_key(hkey, appkey, …)` + `IS_OPTION_TRUE`), a `y`/`n` string. Unlike
     ///   `RetinaMode` it also honours a per-app key, which ossover does not write (REA L-41;
     ///   U-7 resolved).
+    /// * `UsePreciseScrolling`: `macdrv_main.c:374-375` (`get_config_key` + `IS_OPTION_TRUE`, default
+    ///   `y`). `y` sends trackpad deltas as fractional wheel steps, `n` as whole `WHEEL_DELTA` notches
+    ///   (`cocoa_app.m:1813-1878`). CrossOver sets it per app from one CrossTie (SH-TT-67); a
+    ///   per-bottle switch on the game page is ossover-specific.
     /// * `LogPixels` under `HKCU\Control Panel\Desktop`, winecfg's own key; `wine.inf` seeds
     ///   the `HKCC\Software\Fonts\LogPixels` fallback with 96 (REA L-40).
     public static func displayEntries(for settings: BottleSettings) -> [RegistryEntry] {
         [
             .string(macDriverKey, "RetinaMode", settings.retina ? "y" : "n"),
             .string(macDriverKey, "CaptureDisplaysForFullscreen", settings.captureDisplaysForFullscreen ? "y" : "n"),
+            .string(macDriverKey, "UsePreciseScrolling", settings.preciseScrolling ? "y" : "n"),
             .dword(desktopKey, "LogPixels", settings.dpi),
         ]
     }

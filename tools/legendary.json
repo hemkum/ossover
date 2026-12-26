@@ -1,0 +1,13 @@
+{
+  "schema": "ossover.tool/1",
+  "id": "legendary",
+  "version": "0.21.1",
+  "license": "GPL-3.0-or-later",
+  "source": {
+    "url": "https://github.com/legendary-gl/legendary/releases/download/0.21.1/legendary_macOS_arm64",
+    "sha256": "d87978321dba9cb731fab40c72f0a30bed55baca8b5341ab21024c5733cd837e",
+    "size": 15275984,
+    "license": "GPL-3.0-or-later"
+  },
+  "notes": "Epic Games client (github.com/legendary-gl/legendary, tag 0.21.1, published 2026-09-08). The app downloads it on first use into <OSSOVER_HOME>/tools/legendary/legendary and runs it as a subprocess, with LEGENDARY_CONFIG_PATH=<OSSOVER_HOME>/tools/legendary/config (legendary/lfs/lgndry.py:26). Pinned 2026-12-04 from a real download: shasum -a 256 matches the digest GitHub lists for the asset. file: Mach-O 64-bit executable arm64. codesign: adhoc, Identifier=legendary-555549448a85d5bbd4a90087856755a619a65157. A single PyInstaller file, not an archive, so there is no tar layout. 'legendary --version' on this Mac: pending (not run)."
+}

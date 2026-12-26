@@ -41,7 +41,7 @@ struct RunCommand: AsyncParsableCommand {
     }
 
     func run() async throws {
-        let session = try BottleSession.open(bottle, paths: global.paths)
+        let session = try PlaySession.open(bottle, paths: global.paths)
         let target = try session.program(program, arguments: arguments)
         let selection = try session.resolveRenderer(override: renderer)
         let extra = EnvAssignment.dictionary(env)
@@ -54,29 +54,18 @@ struct RunCommand: AsyncParsableCommand {
         // A wineserver already running for the bottle is reused, not rebooted under: the init
         // steps run only when the stamp or system.reg say so, and never while the prefix has live
         // processes unless --restart-server (BottleStore.initializationDecision). The launch
-        // below still refuses a server whose WINEMSYNC differs (WineRunner.checkServerSync).
+        // still refuses a server whose WINEMSYNC differs (WineRunner.checkServerSync).
         // When the steps do run, their `wineserver -w` is capped at --boot-wait and names what
         // keeps the server alive on expiry (WineServer.waitForExit) instead of hanging.
-        let prefix = try await BottleStore(paths: global.paths).ensureInitialized(session.bottle, engine: session.engine,
-                                                                                  stopLiveProcesses: restartServer, bootWait: bootWait,
-                                                                                  log: Console.logger)
-        for note in prefix.report?.notes ?? [] { Console.warn(note) }
-        if !prefix.ran, let server = prefix.runningWineserver {
-            Console.note("wineserver (pid \(server.pid)) already runs for bottle \(bottle); reusing it")
-        }
-        session.warnAboutSync()
-        _ = try session.materialize(selection)
-        Console.note("renderer: \(selection.summary)")
-
         let onOutput: (@Sendable (Data) -> Void)? = quiet ? nil : { @Sendable data in Console.stream(data) }
-        let running = try await session.runner.launch(program: target, renderer: selection, extra: extra,
-                                                      restartServer: restartServer, onOutput: onOutput)
+        let running = try await session.start(target, renderer: selection, extra: extra, restartServer: restartServer,
+                                              bootWait: bootWait, log: Console.logger, onOutput: onOutput)
         Console.note("started \(target.id) as pid \(running.pid); log \(running.logURL.path)")
         let interrupt = InterruptGuard { running.terminate() }
         let status = await running.wait()
         interrupt.cancel()
         if shutdown {
-            let report = try await session.runner.shutdown()
+            let report = try await session.stop()
             Console.note(report.summary)
         }
         if interrupt.wasInterrupted {

@@ -112,6 +112,15 @@ import Testing
             #expect(what.contains(Winetricks.pinnedCommit) && what.contains(Winetricks.environmentKey) && what.contains(paths.tools.path))
         }
         #expect(Winetricks.vendoredScript(repoRoot: empty) == nil)
+
+        // A packaged app finds the copy make-app.sh put in Contents/Resources, from the app and from its bundled CLI.
+        let contents = home.appending(path: "Ossover.app/Contents")
+        try FileManager.default.createDirectory(at: contents.appending(path: "Resources/bin"), withIntermediateDirectories: true)
+        try Data("#!/bin/sh\n".utf8).write(to: contents.appending(path: "Resources/winetricks"))
+        for exe in ["MacOS/OssoverApp", "Resources/bin/ossover"] {
+            #expect(Winetricks.vendoredScript(cwd: home, executable: contents.appending(path: exe))?.path
+                    == contents.appending(path: "Resources/winetricks").path)
+        }
         #expect(Winetricks.ancestors(of: URL(fileURLWithPath: "/a/b/c")).map(\.path) == ["/a/b/c", "/a/b", "/a", "/"])
     }
 }

@@ -1,0 +1,84 @@
+{
+  "schema": "ossover.recipe/1",
+  "id": "tiny-tinas-wonderlands-1.0.8-dx11",
+  "title": "Tiny Tina's Wonderlands 1.0.8 (Epic, DirectX 11)",
+  "description": "Epic app eb6ddfb245f647e2bb6902f52f38a535, build 1.0.8_CL_3059852 (UE 4.20.3), installed by Legendary into the shared epic bottle. The app's Play starts it with Legendary's launch arguments; the program entry below adds -dx11 and -nostartupmovies to every Play (LegendaryClient.program, ossover-specific). Apply with `ossover recipe apply recipes/wonderlands.json --bottle epic`. It changes no bottle-wide setting, because other Epic games share the bottle.",
+  "license": "CC0-1.0",
+  "status": "partial",
+  "requires": {
+    "capabilities": [],
+    "renderers": [
+      "dxmt"
+    ]
+  },
+  "gameDir": "C:\\Games\\TinyTinasWonderlands",
+  "steps": [
+    {
+      "type": "program",
+      "id": "epic-eb6ddfb245f647e2bb6902f52f38a535",
+      "name": "Tiny Tina's Wonderlands",
+      "exe": "${gameDir}\\Wonderlands.exe",
+      "args": [
+        "-dx11",
+        "-nostartupmovies"
+      ],
+      "workingDir": "${gameDir}",
+      "env": {},
+      "launchMode": "direct"
+    },
+    {
+      "type": "note",
+      "text": "The program id is epic-<Epic app name>. The app's Play adds this entry's args after Legendary's arguments and its env on top of the bottle's. `ossover run epic epic-eb6ddfb245f647e2bb6902f52f38a535` starts the game without Epic arguments (offline, not tested)."
+    },
+    {
+      "type": "note",
+      "text": "-dx11: the game picks D3D12 by default. DXMT has no D3D12, so Wine's builtin d3d12 rejects DXMT's DXGI adapter and the game shows 'DX12 is not supported on your system' and exits 0 after OK."
+    },
+    {
+      "type": "note",
+      "text": "-nostartupmovies: without it the game crashes (NULL read at Wonderlands.exe+0x91935D in a Media Foundation work-queue callback, rtworkq) when the third startup video opens."
+    }
+  ],
+  "knownIssues": [
+    {
+      "symptom": "A 'DX12 is not supported on your system' message box, then the game exits",
+      "cause": "The game defaults to D3D12; DXMT implements only D3D10/11, and Wine's builtin d3d12 cannot use DXMT's DXGI adapter (it asks for IDXCoreAdapter and IWineDXGIAdapter)",
+      "fix": "Pass -dx11 (this recipe's program entry)."
+    },
+    {
+      "symptom": "Crash with CrashReportClient about 30 s after start, during the startup videos",
+      "cause": "A NULL read in the game's Media Foundation callback (Wonderlands.exe+0x91935D, called from rtworkq) when the third video session opens; Wine logs fixmes for IMFRateSupport on the audio renderer and the CFrameRateConvertDmo/CColorControlDmo classes just before",
+      "fix": "Pass -nostartupmovies (this recipe's program entry). Later in-game videos may hit the same crash; not tested."
+    },
+    {
+      "symptom": "First start stops at the 'Gearbox End User License Agreement' dialog on the title screen",
+      "cause": "The game asks every new profile to accept Gearbox's EULA",
+      "fix": "The player reads it and chooses Accept or Reject in the game (keyboard: arrows and Enter). ossover does not answer it. The answer is kept in the profile (Saved/SaveGames/<id>/profile.sav), and a first-run Brightness/Black Level screen follows."
+    },
+    {
+      "symptom": "About 21 fps at the title screen on an M5 Pro",
+      "cause": "The game's first-run benchmark picks Ultra at the full retina size (3024x1964 with the bottle's retina on); the GPU took about 48 ms per frame. macOS Low Power Mode was on.",
+      "fix": "In Options, set Resolution Scale to 50% (GameUserSettings.ini [/Script/OakGame.OakGameUserSettings] ResolutionScale=Scale_50; the game keeps this key and rewrites sg.ResolutionQuality itself). Measured: 29.6-38.6 fps at the EULA screen instead of 21. Not a recipe step, because it is a player choice and wrong for a bottle with retina off."
+    }
+  ],
+  "reports": [
+    {
+      "status": "partial",
+      "date": "2026-12-04",
+      "engine": "x64-frankea-wine11.16-cx26.3-v4.6.4b1",
+      "renderer": "dxmt",
+      "macOS": "26.7.1",
+      "hardware": "Apple M5 Pro",
+      "note": "Through the app's Play path (LegendaryClient.play with this recipe applied to the epic bottle; win10, msync, DXMT 0.80 strategy B, retina on). DXMT made a D3D11 FL 11_1 device. The loading screen showed at 42 s and the title screen with the Gearbox EULA dialog by 76 s; the game was still alive at 330 s, when the run was stopped. Metal HUD: 21.46 fps average over 59.5 s at the EULA dialog (21.14 over 291.6 s from the first frame), GPU about 48 ms per frame at 3024x1964 with the game's default settings (quality 3, windowed fullscreen) and macOS Low Power Mode on. The main menu behind the EULA and gameplay were not tested: an agent cannot click in the game. Without -dx11 the game shows 'DX12 is not supported' and exits; without -nostartupmovies it crashes at the third startup video."
+    },
+    {
+      "status": "partial",
+      "date": "2026-12-04",
+      "engine": "x64-frankea-wine11.16-cx26.3-v4.6.4b1",
+      "renderer": "dxmt",
+      "macOS": "26.7.1",
+      "hardware": "Apple M5 Pro",
+      "note": "Through the app's Play path (LegendaryClient.play, this recipe applied; win10, msync, DXMT 0.80 strategy B, retina on) with ResolutionScale=Scale_50 in GameUserSettings.ini, other settings Ultra, Low Power Mode on. The player answered the EULA and the Black Level screen; the main menu and its Options screen showed by about 127 s. The game was alive and without a crash at 473 s, when the run was stopped. Metal HUD frame counter: 26.26 fps average over 119.6 s at the main menu and Options (25.42 over the last 72.5 s), 29.6-38.6 fps at the EULA screen. The HUD log stops while the window is hidden by Stage Manager. Gameplay was not tested."
+    }
+  ]
+}

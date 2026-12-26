@@ -1,0 +1,50 @@
+[
+  {
+    "metadata": {
+      "id": "c0ffee0000000000000000000000000a",
+      "title": "Example Quest",
+      "namespace": "examplens",
+      "keyImages": [
+        {"type": "DieselGameBox", "url": "https://cdn1.epicgames.com/example/wide.jpg", "width": 2560, "height": 1440},
+        {"type": "DieselGameBoxTall", "url": "https://cdn1.epicgames.com/example/tall.jpg", "width": 1200, "height": 1600},
+        {"type": "Thumbnail", "url": "https://cdn1.epicgames.com/example/thumb.jpg", "width": 400, "height": 400}
+      ],
+      "customAttributes": {"CloudSaveFolder": {"type": "STRING", "value": "{AppData}/ExampleQuest/Saves"}}
+    },
+    "asset_infos": {
+      "Windows": {"app_name": "ExampleQuest", "asset_id": "", "build_version": "1.0.0-123", "catalog_item_id": "c0ffee0000000000000000000000000a", "label_name": "Live-Windows", "namespace": "examplens", "metadata": {}}
+    },
+    "app_name": "ExampleQuest",
+    "app_title": "Example Quest",
+    "base_urls": [],
+    "sidecar": null,
+    "achievements": null,
+    "dlcs": [
+      {"metadata": {}, "asset_infos": {}, "app_name": "ExampleQuestDLC", "app_title": "Example Quest: Extra", "base_urls": [], "sidecar": null, "achievements": null}
+    ]
+  },
+  {
+    "metadata": {
+      "keyImages": [
+        {"type": "DieselGameBox", "url": "https://cdn1.epicgames.com/wideonly/wide.jpg"}
+      ]
+    },
+    "asset_infos": {},
+    "app_name": "WideOnly",
+    "app_title": "Wide Only Game",
+    "base_urls": [],
+    "sidecar": null,
+    "achievements": null,
+    "dlcs": []
+  },
+  {
+    "metadata": {},
+    "asset_infos": {},
+    "app_name": "NoArt",
+    "app_title": "No Art Game",
+    "base_urls": [],
+    "sidecar": null,
+    "achievements": null,
+    "dlcs": []
+  }
+]

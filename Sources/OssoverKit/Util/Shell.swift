@@ -46,9 +46,10 @@ public enum Shell {
         return env
     }
 
-    /// `"/usr/bin/tar -xf a.tar"` for messages and log headers.
+    /// `"/usr/bin/tar -xf a.tar"` for messages and log headers. Secret values (an Epic game
+    /// token, a sign-in code) show as `[redacted]` (`SecretArguments`).
     public static func commandLine(_ executable: String, _ args: [String]) -> String {
-        ([executable] + args).map { arg in
+        ([executable] + SecretArguments.redact(args)).map { arg in
             arg.contains(where: { $0 == " " || $0 == "\"" || $0 == "'" }) ? "'" + arg.replacingOccurrences(of: "'", with: "'\\''") + "'" : arg
         }.joined(separator: " ")
     }

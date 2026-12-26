@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Entitlements of Ossover.app under the hardened runtime. Keep this list short.
+     The app runs Wine as separate executables. Each Wine executable has its own signature,
+     so the app does not need JIT, unsigned-memory, library-validation or DYLD keys.
+     Never add cs.allow-dyld-environment-variables or cs.allow-jit (AGENTS.md section 4). -->
+<plist version="1.0">
+<dict>
+    <!-- macOS charges microphone use by a Wine game to this app. Under the hardened runtime,
+         macOS refuses the microphone without this key and shows no prompt, so in-game voice
+         chat cannot work. Source: a highball user report of 2026-08-25, cited in
+         highball:Scripts/make-app.sh at 825ced5, and docs/app-design.md section 6.
+         Not tested in ossover yet. Info.plist carries NSMicrophoneUsageDescription for the prompt. -->
+    <key>com.apple.security.device.audio-input</key>
+    <true/>
+</dict>
+</plist>

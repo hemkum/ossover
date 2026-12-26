@@ -47,7 +47,7 @@ struct BenchCommand: AsyncParsableCommand {
             if let warmupS { profile.warmupS = warmupS }
             try profile.validate()
 
-            let session = try BottleSession.open(bottle, paths: global.paths)
+            let session = try PlaySession.open(bottle, paths: global.paths)
             let program = try Programs.require(self.program, in: session.bottle)
             // The matrix overrides live on a copy of the bottle for this session only: the
             // launches, the results' bottle.json and the wineserver shutdown all see the same
@@ -57,7 +57,7 @@ struct BenchCommand: AsyncParsableCommand {
             if let sync { overridden.settings.sync = sync }
             let bottle = overridden
             let selection = try session.resolveRenderer(override: renderer)
-            try await session.ensurePrefix()
+            try await session.ensurePrefix(log: Console.logger)
             if renderer != nil || sync != nil {
                 // One WINEMSYNC per prefix lifetime (decision 19) and no stale overlay: a
                 // wineserver left from an earlier launch would not carry this run's settings.
@@ -68,7 +68,7 @@ struct BenchCommand: AsyncParsableCommand {
             if effectiveSync != bottle.settings.sync {
                 Console.warn("asked for \(bottle.settings.sync.rawValue) but engine \(session.engine.id) lacks it; launches use \(effectiveSync.rawValue)")
             }
-            _ = try session.materialize(selection)
+            try session.materialize(selection, log: Console.logger)
             Console.note("renderer: \(selection.summary); sync: \(effectiveSync.rawValue)")
             let launcher = WineProgramLauncher(engine: session.engine, bottle: bottle, renderer: selection)
             let launch = BenchLaunchInfo(engine: session.engine, bottle: bottle, renderer: selection,
@@ -94,7 +94,7 @@ struct BenchCommand: AsyncParsableCommand {
 
         /// What the engine's `wine --version` prints (`wine-11.0-8726-g2e2f5fca349`), nil when
         /// it cannot run; the manifest's `wineVersion` is recorded beside it either way.
-        static func wineVersionString(_ session: BottleSession) async -> String? {
+        static func wineVersionString(_ session: PlaySession) async -> String? {
             guard let result = try? await session.runner.runTool(["--version"], timeout: 120), result.status == 0 else { return nil }
             let line = result.stdout.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
             return line.isEmpty ? nil : line
@@ -148,7 +148,7 @@ enum BenchPaths {
     /// DXMT/DXVK log names (`<exe>_d3d11.log` beside the wine logs, `DXMT_LOG_PATH`/`DXVK_LOG_PATH`).
     static let rendererLogSuffixes = ["_d3d11.log", "_dxgi.log", "_d3d10core.log", "_d3d9.log", "_winemetal.log"]
 
-    static func resolve(_ preconditions: BenchPreconditions, session: BottleSession) throws -> ResolvedBenchPreconditions {
+    static func resolve(_ preconditions: BenchPreconditions, session: PlaySession) throws -> ResolvedBenchPreconditions {
         let userName = Prefix.userName(layout: session.layout, engine: session.engine)
         let variables = WindowsPath.standardVariables(userName: userName, engineRoot: session.engine.root)
         func unix(_ windows: String, what: String) throws -> URL {
@@ -162,7 +162,7 @@ enum BenchPaths {
         out.savesDirectory = try preconditions.savesDirectory.map { try unix($0, what: "savesDirectory") }
         out.settingsFile = try preconditions.settingsFile.map { try unix($0, what: "settingsFile") }
         if let save = preconditions.benchmarkSave {
-            out.benchmarkSave = save.hasPrefix("/") ? URL(fileURLWithPath: save) : (try RepoRoot.require()).appending(path: save)
+            out.benchmarkSave = save.hasPrefix("/") ? URL(fileURLWithPath: save) : (try ResourceLocator.require()).appending(path: save)
         }
         return out
     }

@@ -1,0 +1,12 @@
+{
+  "game_parameters": ["-nosplash"],
+  "game_executable": "Binaries/Win64/ExampleQuest.exe",
+  "game_directory": "/Users/x/Library/Application Support/ossover/bottles/epic/prefix/drive_c/Games/ExampleQuest",
+  "egl_parameters": ["-AUTH_LOGIN=unused", "-AUTH_PASSWORD=0123456789abcdef0123456789abcdef", "-AUTH_TYPE=exchangecode", "-epicapp=ExampleQuest", "-epicenv=Prod", "-epicovt=/Users/x/Library/Application Support/ossover/tools/legendary/config/tmp/examplensexampleitem.ovt", "-EpicPortal", "-epicusername=someone", "-epicuserid=00000000000000000000000000000000", "-epiclocale=en-US", "-epicsandboxid=examplens"],
+  "launch_command": [],
+  "working_directory": "/Users/x/Library/Application Support/ossover/bottles/epic/prefix/drive_c/Games/ExampleQuest/Binaries/Win64",
+  "user_parameters": [],
+  "environment": {},
+  "pre_launch_command": "",
+  "pre_launch_wait": false
+}

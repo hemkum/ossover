@@ -103,7 +103,7 @@
     },
     "capability": {
       "type": "string",
-      "enum": ["msync", "esync", "wow64", "macdrvExports", "dllPathPrepend", "d3dmetalHost"]
+      "enum": ["msync", "esync", "wow64", "macdrvExports", "dllPathPrepend", "d3dmetalHost", "macdrvRemoteLayer"]
     },
     "rendererKind": { "type": "string", "enum": ["dxmt", "dxvk", "d3dmetal", "wined3d"] },
     "rendererChoice": { "type": "string", "enum": ["auto", "dxmt", "dxvk", "d3dmetal", "wined3d"] },

@@ -119,7 +119,36 @@ public enum ProcessTable {
         let result = try await Shell.run(executable: psExecutable, args: psArguments, timeout: 30)
         try result.check(command: Shell.commandLine(psExecutable, psArguments))
         let me = getpid()
-        return parse(result.stdout).filter { $0.pid != me }
+        return parse(result.stdout).filter { $0.pid != me }.map(withKernelEnvironment)
+    }
+
+    /// `ps -E` shows no environment for most Wine processes, because Wine rewrites the argument
+    /// area (measured 2026-12-04: a Notepad run had 9 processes and `ps -E` showed the environment
+    /// of the wineserver only). For a line without environment words, this appends the
+    /// `KEY=VALUE` strings of `KERN_PROCARGS2`, in `ps -E` form. Other users' processes stay as they are.
+    static func withKernelEnvironment(_ entry: ProcessEntry) -> ProcessEntry {
+        guard entry.commandWithoutEnvironment == entry.command, let buffer = procArgs(of: entry.pid) else { return entry }
+        let words = environmentWords(procArgs: buffer)
+        return words.isEmpty ? entry : ProcessEntry(pid: entry.pid, command: ([entry.command] + words).joined(separator: " "))
+    }
+
+    /// Every `KEY=VALUE` string in a `KERN_PROCARGS2` buffer after the executable path. It does not
+    /// trust argc: when Wine rewrites argv, the strings no longer line up with it. An argument
+    /// that looks like `KEY=VALUE` counts too, which is harmless for prefix matching. Pure.
+    static func environmentWords(procArgs buffer: [UInt8]) -> [String] {
+        guard buffer.count > MemoryLayout<Int32>.size else { return [] }
+        return buffer[MemoryLayout<Int32>.size...].split(separator: 0, omittingEmptySubsequences: true).dropFirst()
+            .map { String(decoding: $0, as: UTF8.self) }
+            .filter { $0.range(of: #"^[A-Za-z_][A-Za-z0-9_]*="#, options: .regularExpression) != nil }
+    }
+
+    static func procArgs(of pid: pid_t) -> [UInt8]? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return nil }
+        return Array(buffer.prefix(size))
     }
 
     /// Pids of the Wine processes running in a prefix (see `filter(_:winePrefix:engineRoot:)`).
@@ -196,11 +225,7 @@ public enum ProcessTable {
     /// `ps` text). Nil when the kernel refuses (not ours) or the process is gone. Apple platform
     /// binaries report an empty environment; Wine's are not platform binaries.
     public static func commandLineAndEnvironment(of pid: pid_t) -> (arguments: [String], environment: [String: String])? {
-        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-        var size = 0
-        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > MemoryLayout<Int32>.size else { return nil }
-        var buffer = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 3, &buffer, &size, nil, 0) == 0 else { return nil }
+        guard let buffer = procArgs(of: pid) else { return nil }
         let argc = Int(buffer.withUnsafeBytes { $0.load(as: Int32.self) })
         let strings = buffer[MemoryLayout<Int32>.size...].split(separator: 0, omittingEmptySubsequences: true)
             .map { String(decoding: $0, as: UTF8.self) }

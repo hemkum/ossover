@@ -23,7 +23,7 @@ import Testing
         #expect(frankea.capabilities.d3dmetalHost)
         #expect(!frankea.capabilities.dllPathPrepend)
         #expect(!frankea.capabilities.esync)
-        #expect(frankea.capabilities.enabled == ["msync", "wow64", "macdrvExports", "d3dmetalHost"])
+        #expect(frankea.capabilities.enabled == ["msync", "wow64", "macdrvExports", "d3dmetalHost", "macdrvRemoteLayer"])
         #expect(frankea.bundledRendererKinds == [.dxmt, .dxvk])
         #expect(frankea.source.isPinned)
         #expect(frankea.source.size == 481_348_675)

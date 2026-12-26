@@ -94,13 +94,16 @@ import Testing
     @Test("recipes/steam.json follows the CX Steam tie: deps, msync, WINE_WAIT_CHILD_PIPE_IGNORE on CX-derived engines (decisions 21, 36)")
     func steamPlanOnACrossOverEngine() throws {
         let steam = try Recipe.load(from: Fixtures.repoRoot.appending(path: "recipes/steam.json"))
-        #expect(steam.status == .untested)
-        let actions = try RecipeEngine.plan(steam, bottle: Bottle(name: "steam", engineID: "test-engine"), engine: Self.engine,
+        #expect(steam.status == .partial)
+        var bootstrap = Fixtures.crossOver
+        bootstrap.macdrvRemoteLayer = true
+        let engine = Fixtures.engine(capabilities: bootstrap)
+        let actions = try RecipeEngine.plan(steam, bottle: Bottle(name: "steam", engineID: "test-engine"), engine: engine,
                                             paths: Self.paths, userName: "tester", host: RecipeHost(locale: "en_US"))
         let summaries = actions.map(\.summary)
         #expect(summaries.contains("set sync msync"))
-        #expect(actions.contains(.winetricks(verbs: ["corefonts", "vcrun2022", "d3dcompiler_47"], optional: false,
-                                             note: "The CX Steam tie's dependencies (L-69): Core Fonts, VC++ latest x64 + x86 (vcrun2022 installs both bitnesses in one verb), d3dcompiler_47 for both bitnesses. Needs cabextract (brew install cabextract); the Asian Fonts dependency is not carried over.")))
+        #expect(actions.contains(.winetricks(verbs: ["corefonts", "vcrun2022", "d3dcompiler_47"], optional: true,
+                                             note: "The CX Steam tie's dependencies (L-69): Core Fonts, VC++ latest x64 + x86 (vcrun2022 installs both bitnesses in one verb), d3dcompiler_47 for both bitnesses. Needs cabextract (brew install cabextract); the Asian Fonts dependency is not carried over. Optional: when cabextract or the winetricks script is missing, setup goes on without them and reports it. highball's Steam recipe has no winetricks step; that Steam starts without them on ossover's engines is a hypothesis, not tested.")))
         #expect(actions.contains(.setBottleEnv(name: "WINE_WAIT_CHILD_PIPE_IGNORE", value: "steam.exe")))
         #expect(actions.contains(.setBottleEnv(name: "CEF_DISABLE_SANDBOX", value: "1")))
         #expect(actions.contains(.setBottleEnv(name: "LC_ALL", value: "en_US.UTF-8")))
@@ -108,6 +111,27 @@ import Testing
         #expect(summaries.contains { $0.hasPrefix("note: CEF_DISABLE_SANDBOX=1 and LC_ALL=en_US.UTF-8 are ossover-specific") })
         #expect(summaries.contains { $0.hasPrefix("note: WINE_WAIT_CHILD_PIPE_IGNORE=steam.exe is set on CX-derived engines only") })
         #expect(!summaries.contains { $0.contains("set sync none") })
+        // Steam's web view draws through DXVK next to steamwebhelper.exe, with GPU compositing on (2026-12-04).
+        let cef = Self.paths.bottleLayout("steam").driveC.appending(path: "Program Files (x86)/Steam/bin/cef/cef.win64")
+        for (from, name) in [("overlays/dxvk/x86_64-windows", "d3d11.dll"), ("overlays/dxvk/x86_64-windows", "d3d10core.dll"),
+                             ("engine/Wine/lib/wine/x86_64-windows", "dxgi.dll")] {
+            #expect(actions.contains(.copyFile(from: engine.root.appending(path: "\(from)/\(name)"), to: cef.appending(path: name))))
+        }
+        #expect(summaries.contains("dll override dxgi,d3d11,d3d10core=n,b"))
+        #expect(summaries.contains("set retina off"))
+        let program = actions.compactMap { if case let .upsertProgram(p) = $0 { p } else { nil } }.first
+        #expect(program?.args == [], "no -cef-disable-gpu-compositing: it turns the missing window into a black one")
+    }
+
+    @Test("recipes/steam.json skips the DXVK web-view steps on an engine without the cross-process layer route (the own engine)")
+    func steamPlanSkipsWebViewStepsWithoutRemoteLayer() throws {
+        let steam = try Recipe.load(from: Fixtures.repoRoot.appending(path: "recipes/steam.json"))
+        let actions = try RecipeEngine.plan(steam, bottle: Bottle(name: "steam", engineID: "test-engine"),
+                                            engine: Fixtures.engine(capabilities: Fixtures.crossOverPrepend),
+                                            paths: Self.paths, userName: "tester", host: RecipeHost(locale: "en_US"))
+        let reasons = actions.compactMap { if case let .skipped(_, reason) = $0 { reason } else { nil } }
+        #expect(reasons == Array(repeating: "engine lacks capability macdrvRemoteLayer", count: 5))
+        #expect(!actions.contains { if case .copyFile = $0 { true } else { false } })
     }
 
     @Test("recipes/steam.json skips the CX-only variable on an engine without msync")
@@ -120,7 +144,7 @@ import Testing
         let skipped = actions.compactMap { action -> (String, String)? in
             if case let .skipped(step, reason) = action { return (step, reason) } else { return nil }
         }
-        #expect(skipped.count == 1)
+        #expect(skipped.count == 6, "the msync env and the 5 macdrvRemoteLayer steps")
         #expect(skipped.first?.0 == "env WINE_WAIT_CHILD_PIPE_IGNORE=steam.exe (bottle)")
         #expect(skipped.first?.1 == "engine lacks capability msync")
         #expect(actions.contains(.setBottleEnv(name: "CEF_DISABLE_SANDBOX", value: "1")), "the ossover-specific rows have no when clause")

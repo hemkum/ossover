@@ -12,6 +12,20 @@ import Testing
     static let prefix = URL(fileURLWithPath: "/ossover-test/bottles/w/prefix", isDirectory: true)
     static let env = " WINEPREFIX=/ossover-test/bottles/w/prefix HOME=/Users/h"
 
+    @Test("KERN_PROCARGS2 environment words are found even when Wine's rewritten argv no longer matches argc")
+    func procArgsEnvironment() {
+        func buffer(argc: Int32, _ strings: [String]) -> [UInt8] {
+            withUnsafeBytes(of: argc) { Array($0) } + strings.flatMap { Array($0.utf8) + [0, 0] }
+        }
+        // argc says 3, but Wine collapsed argv into one title string.
+        let rewritten = buffer(argc: 3, ["/engine/bin/wine", #"C:\windows\system32\services.exe"#,
+                                         "WINEPREFIX=/ossover-test/bottles/w/prefix", "HOME=/Users/h"])
+        #expect(ProcessTable.environmentWords(procArgs: rewritten) == ["WINEPREFIX=/ossover-test/bottles/w/prefix", "HOME=/Users/h"])
+        let entry = ProcessEntry(pid: 21, command: #"C:\windows\system32\services.exe"# + " WINEPREFIX=/ossover-test/bottles/w/prefix")
+        #expect(ProcessTable.filter([entry], winePrefix: Self.prefix).map(\.pid) == [21])
+        #expect(ProcessTable.environmentWords(procArgs: [1, 0]).isEmpty)
+    }
+
     @Test("a shell with WINEPREFIX exported is not a prefix process")
     func shellIsNotAMember() {
         let entries = [

@@ -1,0 +1,40 @@
+[
+  {
+    "app_name": "ExampleQuest",
+    "install_path": "/Users/x/Library/Application Support/ossover/bottles/epic/prefix/drive_c/Games/ExampleQuest",
+    "title": "Example Quest",
+    "version": "1.0.0-123",
+    "base_urls": [],
+    "can_run_offline": true,
+    "egl_guid": "",
+    "executable": "Binaries/Win64/ExampleQuest.exe",
+    "install_size": 1234567890,
+    "install_tags": [],
+    "is_dlc": false,
+    "launch_parameters": "",
+    "manifest_path": "",
+    "needs_verification": false,
+    "platform": "Windows",
+    "prereq_info": null,
+    "uninstaller": null,
+    "requires_ot": false,
+    "save_path": null,
+    "is_preloaded": false
+  },
+  {
+    "app_name": "ExampleQuestDLC",
+    "install_path": "/Users/x/Library/Application Support/ossover/bottles/epic/prefix/drive_c/Games/ExampleQuest",
+    "title": "Example Quest: Extra",
+    "version": "1.0.0-123",
+    "is_dlc": true,
+    "platform": "Windows"
+  },
+  {
+    "app_name": "RemovedOffer",
+    "install_path": "/Users/x/Library/Application Support/ossover/bottles/epic/prefix/drive_c/Games/RemovedOffer",
+    "title": "Removed Offer",
+    "version": "2",
+    "is_dlc": false,
+    "platform": "Windows"
+  }
+]

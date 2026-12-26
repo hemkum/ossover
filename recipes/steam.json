@@ -1,10 +1,10 @@
 {
   "schema": "ossover.recipe/1",
   "id": "steam-client",
-  "title": "Steam (Windows client in a bottle; fallback only)",
-  "description": "Fallback B of the Witcher 3 pipeline: the Windows Steam client inside its own bottle, for when steamcmd and DepotDownloader are both out. Mirrors what CodeWeavers' Steam CrossTie (cxversion 26) sets up: a win10 64-bit bottle, Core Fonts + the latest VC++ runtime (x64 and x86) + d3dcompiler_47 (both bitnesses), MSync on, and WINE_WAIT_CHILD_PIPE_IGNORE=steam.exe (REA L-69, L-34). ossover downloads no installer; run SteamSetup.exe yourself with `ossover run`. Do not apply this to the witcher3 bottle.",
+  "title": "Steam (Windows client in the shared 'steam' bottle)",
+  "description": "The app's Steam route (docs/app-design.md §2.2, route b): the Windows Steam client in one shared bottle named 'steam'. Every Steam game runs in this bottle, under the client's wineserver. Mirrors what CodeWeavers' Steam CrossTie (cxversion 26) sets up: a win10 64-bit bottle, Core Fonts + the latest VC++ runtime (x64 and x86) + d3dcompiler_47 (both bitnesses), MSync on, and WINE_WAIT_CHILD_PIPE_IGNORE=steam.exe (REA L-69, L-34). The app's Set Up Steam button applies this recipe, downloads the pinned SteamSetup.exe (tools/steam-setup.json), runs it with /S and starts Steam (SteamClient.setUp). steamcmd stays the CLI fallback. Do not apply this to the witcher3 bottle.",
   "license": "CC0-1.0",
-  "status": "untested",
+  "status": "partial",
   "requires": {
     "capabilities": [],
     "renderers": []
@@ -15,8 +15,8 @@
     {
       "type": "winetricks",
       "verbs": ["corefonts", "vcrun2022", "d3dcompiler_47"],
-      "optional": false,
-      "note": "The CX Steam tie's dependencies (L-69): Core Fonts, VC++ latest x64 + x86 (vcrun2022 installs both bitnesses in one verb), d3dcompiler_47 for both bitnesses. Needs cabextract (brew install cabextract); the Asian Fonts dependency is not carried over."
+      "optional": true,
+      "note": "The CX Steam tie's dependencies (L-69): Core Fonts, VC++ latest x64 + x86 (vcrun2022 installs both bitnesses in one verb), d3dcompiler_47 for both bitnesses. Needs cabextract (brew install cabextract); the Asian Fonts dependency is not carried over. Optional: when cabextract or the winetricks script is missing, setup goes on without them and reports it. highball's Steam recipe has no winetricks step; that Steam starts without them on ossover's engines is a hypothesis, not tested."
     },
     { "type": "env", "name": "CEF_DISABLE_SANDBOX", "value": "1", "scope": "bottle" },
     { "type": "env", "name": "LC_ALL", "value": "en_US.UTF-8", "scope": "bottle" },
@@ -35,13 +35,30 @@
       "args": [],
       "launchMode": "start"
     },
-    { "type": "note", "text": "Install the client yourself: download SteamSetup.exe from store.steampowered.com on the Mac, then run `ossover run --bottle <bottle> 'Z:\\Users\\<you>\\Downloads\\SteamSetup.exe'`. ossover never downloads installers." },
+    { "type": "copy", "from": "overlays/dxvk/x86_64-windows/d3d11.dll", "to": "C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\d3d11.dll", "when": { "engineCapabilities": ["macdrvRemoteLayer"] } },
+    { "type": "copy", "from": "overlays/dxvk/x86_64-windows/d3d10core.dll", "to": "C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\d3d10core.dll", "when": { "engineCapabilities": ["macdrvRemoteLayer"] } },
+    { "type": "copy", "from": "engine/Wine/lib/wine/x86_64-windows/dxgi.dll", "to": "C:\\Program Files (x86)\\Steam\\bin\\cef\\cef.win64\\dxgi.dll", "when": { "engineCapabilities": ["macdrvRemoteLayer"] } },
+    { "type": "dlloverride", "value": "dxgi,d3d11,d3d10core=n,b", "when": { "engineCapabilities": ["macdrvRemoteLayer"] } },
+    { "type": "retina", "value": false, "when": { "engineCapabilities": ["macdrvRemoteLayer"] } },
+    { "type": "note", "text": "The app installs the client: it downloads SteamSetup.exe from Valve's CDN, checks it against the SHA-256 pin in tools/steam-setup.json and runs it with /S. It never runs an installer that fails the check. From the CLI: `ossover run <bottle> '/path/to/SteamSetup.exe' /S`." },
     { "type": "note", "text": "For The Witcher 3: Library > The Witcher 3: Wild Hunt > Properties > Betas > select `next-gen` (4.04, DirectX 11 exe); under Launch Options add `--launcher-skip -skipStartScreen`. Turn off automatic updates for the game so Steam cannot move it to the DX12-only 5.x Remastered." },
     { "type": "note", "text": "Sync is msync, as CrossOver does for every Steam install (the tie pulls in 'Enable MSync', L-34); an engine without msync gets `none` from WineEnvironment.effectiveSync." },
-    { "type": "note", "text": "WINE_WAIT_CHILD_PIPE_IGNORE=steam.exe is set on CX-derived engines only (the msync capability is the proxy): its readers are in the CrossOver tree's ntdll (src:dlls/ntdll/unix/server.c:1758-1776, process.c:477, 2343) and no upstream reader is known. The tie sets it as installerenvironment; ossover keeps it in the bottle because it does not run the installer itself." },
+    { "type": "note", "text": "WINE_WAIT_CHILD_PIPE_IGNORE=steam.exe is set on CX-derived engines only (the msync capability is the proxy): its readers are in the CrossOver tree's ntdll (src:dlls/ntdll/unix/server.c:1758-1776, process.c:477, 2343) and no upstream reader is known. The tie sets it as installerenvironment; ossover keeps it in the bottle, so the installer and the client both get it." },
+    { "type": "note", "text": "Steam's web view (steamwebhelper.exe) draws through DXVK, not DXMT. This is ossover-specific: the CX Steam tie passes no arguments and places no DLLs (L-69). Measured 2026-12-04 on an M5 Pro, macOS 26.7.1, engine x64-frankea-wine11.16-cx26.3-v4.6.4b1, Steam client 1794536281: CEF's GPU compositor runs in another process than the window it draws into. With DXMT the swap chain fails (ANGLE SwapChain11 0x80004005, EGL_BAD_ALLOC) and no window shows. With -cef-disable-gpu-compositing the window shows but stays black (GDI from another process is dropped). With DXVK's d3d11/d3d10core and Wine's own dxgi next to steamwebhelper.exe, the present goes through the engine's cross-process layer route (capability macdrvRemoteLayer) and the sign-in form draws in about 7 s. Games in system32 keep DXMT. All 3 DLLs are needed: without dxgi.dll no window shows (0x887A0004)." },
+    { "type": "note", "text": "retina false is a cost: Wine has no per-program RetinaMode, so every game in the steam bottle renders at 1x. With retina on, DXVK draws the form at 2x, cropped to the top-left (probably the winecx layer-geometry bug that frankea v4.8.7 fixes; not measured). SteamClient.start places the 3 DLLs again before each start when a Steam update removed them." },
     { "type": "note", "text": "CEF_DISABLE_SANDBOX=1 and LC_ALL=en_US.UTF-8 are ossover-specific: the CX Steam tie sets neither (L-69) and CrossOver never sets a global LC_ALL (L-14)." }
   ],
   "knownIssues": [
+    {
+      "symptom": "Steam runs, but its sign-in window never shows, or it shows black",
+      "cause": "CEF's GPU compositor draws from another process. Under DXMT its swap chain fails (ANGLE SwapChain11 HRESULT 0x80004005, EGL_BAD_ALLOC in logs/cef_log.txt); with -cef-disable-gpu-compositing the GDI pixels are dropped and the window is black. Sync mode does not change it.",
+      "fix": "DXVK d3d11/d3d10core and Wine's dxgi in bin\\cef\\cef.win64 with retina off (set by this recipe on engines with capability macdrvRemoteLayer). The own engine lacks that route; use the bootstrap engine for the steam bottle."
+    },
+    {
+      "symptom": "Steam's window does not come to the front; with Stage Manager on it sits in the side strip",
+      "cause": "macOS does not let an app that starts in the background take the front. Stage Manager puts its windows in the strip (seen 2026-12-04 on macOS 26.7.1: Notepad and Steam's sign-in window in the strip). Not Steam-specific.",
+      "fix": "The app hands the front to Steam's window when it opens (SteamModel.refresh). Else click the window in the strip or in the Dock."
+    },
     {
       "symptom": "Steam window is blank or the login page never renders",
       "cause": "Chromium Embedded Framework sandbox cannot start under Wine",
@@ -61,6 +78,26 @@
       "symptom": "winetricks fails at once with 'cabextract not found'",
       "cause": "Core Fonts and d3dcompiler_47 are cab archives; winetricks needs cabextract to unpack them",
       "fix": "brew install cabextract, then apply again."
+    }
+  ],
+  "reports": [
+    {
+      "status": "partial",
+      "date": "2026-12-04",
+      "engine": "x64-frankea-wine11.16-cx26.3-v4.6.4b1",
+      "renderer": "dxmt",
+      "macOS": "26.7.1",
+      "hardware": "Apple M5 Pro",
+      "note": "Earlier run, recipe with -cef-disable-gpu-compositing. App 'Set Up Steam' in the real home, fresh bottle: wineboot 30-34 s, winetricks 74-94 s, SteamSetup.exe download + /S install 6 s, Steam's first start (two client updates of about 240 MB each) 4 min 6 s to the sign-in window, 6 min 7 s from app start. Later starts: 26 s to the sign-in window. Without -cef-disable-gpu-compositing the sign-in window never shows (ANGLE swap chain fails under DXMT); msync and none behave the same. With it the window shows, but its Stage Manager thumbnail is black and webhelper.txt logs 'Disabling GPU acceleration', so the content may not draw (highball#282 reports black windows with GPU acceleration off on Wine 11 engines). Sign-in and games not tested."
+    },
+    {
+      "status": "partial",
+      "date": "2026-12-04",
+      "engine": "x64-frankea-wine11.16-cx26.3-v4.6.4b1",
+      "renderer": "dxmt",
+      "macOS": "26.7.1",
+      "hardware": "Apple M5 Pro",
+      "note": "Scratch home, DXVK DLLs in cef.win64, GPU compositing on, retina off: the full sign-in form (fields, Sign in, QR code) drew at 7 s in 2 of 2 runs (mean luma 57.7 of 255, 99.8 % non-black pixels, checked by eye on the capture). The same setup with retina on drew at 2x, cropped. The own engine stayed black in every setup. Sign-in, the library and games not tested."
     }
   ]
 }

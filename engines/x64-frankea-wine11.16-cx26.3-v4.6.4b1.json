@@ -27,7 +27,8 @@
     "wow64": true,
     "macdrvExports": true,
     "dllPathPrepend": false,
-    "d3dmetalHost": true
+    "d3dmetalHost": true,
+    "macdrvRemoteLayer": true
   },
   "bundledRenderers": [
     {
@@ -66,6 +67,7 @@
     "The DXMT Unix half ships inside Wine itself: engine/Wine/lib/wine/x86_64-unix/winemetal.so (32,071,792 B, differs from the 0.80 release's winemetal.so; rpaths @loader_path/ and @loader_path/../../, sane unlike CrossOver's malformed one, REA L-64) and a winemetal.dll in both x86_64-windows and i386-windows. Without WINEDLLPATH_PREPEND only strategy B applies: d3d11/dxgi/d3d10core are copied into the prefix (mark stripped, n,b) and run against this engine winemetal pair, which WINEDLLPATH can never shadow (REA L-20, L-24; decision 12, U-20); only a prepended root (strategy C) shadows winemetal too.",
     "Bundled DXVK (engine/DXVK/{x64,x32}) holds only d3d10core.dll and d3d11.dll plus a dxvk.conf; no dxgi/d3d9. Not builtin-marked.",
     "GStreamer plugins are at engine/Wine/lib/gstreamer-1.0 (Engine.gstreamerPlugins); every dylib, plugin and .so links through @loader_path/@rpath into engine/Wine/lib, so no DYLD_* variables are needed (baseEnv is empty). libMoltenVK.dylib is in engine/Wine/lib. Mach-O files are ad-hoc signed.",
-    "Upstream: https://github.com/frankea/Whisky (GPL-3.0 app; the runtime tarball is LGPL Wine + MIT DXMT + zlib DXVK + LGPL GStreamer/FFmpeg)."
+    "Upstream: https://github.com/frankea/Whisky (GPL-3.0 app; the runtime tarball is LGPL Wine + MIT DXMT + zlib DXVK + LGPL GStreamer/FFmpeg).",
+    "macdrvRemoteLayer (2026-12-04, ossover-specific): `strings engine/Wine/lib/wine/x86_64-unix/winemac.so` shows setContainer:frame:, container_layer and WM_MACDRV_CREATE_REMOTE_LAYER (the winecx cross-process child-window route); the own engine x64-ossover-cx26.3-r1 has none of them. Measured: with DXVK d3d11/d3d10core and Wine's dxgi next to steamwebhelper.exe and retina off, Steam's sign-in form draws on this engine and stays black on the own engine."
   ]
 }

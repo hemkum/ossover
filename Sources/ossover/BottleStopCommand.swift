@@ -23,7 +23,7 @@ extension BottleCommand {
             let store = BottleStore(paths: global.paths)
             let bottle = try store.load(name)
             let layout = store.layout(name)
-            let session = try? BottleSession.open(name, paths: global.paths)
+            let session = try? PlaySession.open(name, paths: global.paths)
             let live = try await WineServer.liveProcesses(layout: layout, engineRoot: session?.engine.root)
             if live.isEmpty {
                 Console.note("no Wine process of bottle \(name) is running")

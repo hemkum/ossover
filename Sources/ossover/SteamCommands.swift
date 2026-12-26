@@ -64,7 +64,7 @@ struct SteamCommand: AsyncParsableCommand {
         func run() async throws {
             let paths = global.paths
             try SteamCMD.validateUser(user)
-            let session = try BottleSession.open(bottle, paths: paths)
+            let session = try PlaySession.open(bottle, paths: paths)
             let destWindows = dest ?? SteamDefaults.installDir(app: app)
             let destination = try Self.destination(destWindows, layout: session.layout)
             let fetchGuard = SteamFetchGuard(app: app, destination: destination)

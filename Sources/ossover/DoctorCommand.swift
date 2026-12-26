@@ -116,11 +116,11 @@ enum Doctor {
     }
 
     static func repository() -> DoctorCheck {
-        if let repo = RepoRoot.locate() {
+        if let repo = ResourceLocator.locate() {
             return DoctorCheck(name: "Repository", status: .ok, required: false, detail: repo.path)
         }
         return DoctorCheck(name: "Repository", status: .warn, required: false,
-                           detail: "not found: engines/renderers/recipes resolve by id only from the checkout (set \(RepoRoot.environmentKey))")
+                           detail: "not found: engines/renderers/recipes resolve by id only from the checkout (set \(ResourceLocator.environmentKey))")
     }
 
     static func steamcmd() -> DoctorCheck {
@@ -146,7 +146,7 @@ enum Doctor {
     }
 
     static func winetricks(_ paths: OssoverPaths) -> DoctorCheck {
-        if let url = Winetricks.locate(paths: paths, repoRoot: RepoRoot.locate()) {
+        if let url = Winetricks.locate(paths: paths, repoRoot: ResourceLocator.locate()) {
             return DoctorCheck(name: "winetricks", status: .ok, required: false, detail: url.path)
         }
         return DoctorCheck(name: "winetricks", status: .warn, required: false,

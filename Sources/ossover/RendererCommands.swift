@@ -32,7 +32,7 @@ struct RendererCommand: AsyncParsableCommand {
         }
 
         func listCatalog() throws {
-            let manifests = try RendererStore.catalog(in: RepoRoot.renderers(in: try RepoRoot.require()))
+            let manifests = try RendererStore.catalog(in: ResourceLocator.renderers(in: try ResourceLocator.require()))
             if json { return try Console.json(manifests) }
             let store = RendererStore(paths: global.paths)
             Console.table(["ID", "Kind", "Version", "Pinned", "Installed", "Source"], manifests.map {

@@ -21,12 +21,12 @@ struct SmokeCommand: AsyncParsableCommand {
     @Flag(help: "Print the result as JSON.") var json = false
 
     func run() async throws {
-        let session = try BottleSession.open(bottle, paths: global.paths)
+        let session = try PlaySession.open(bottle, paths: global.paths)
         let program = try Programs.require(self.program, in: session.bottle)
         let selection = try session.resolveRenderer()
-        try await session.ensurePrefix()
+        try await session.ensurePrefix(log: Console.logger)
         session.warnAboutSync()
-        _ = try session.materialize(selection)
+        try session.materialize(selection, log: Console.logger)
         let launcher = WineProgramLauncher(engine: session.engine, bottle: session.bottle, renderer: selection)
         let harness = BenchHarness(paths: global.paths, launcher: launcher, rendererID: selection.pack?.id, progress: Console.logger)
         let criteria = SmokeCriteria(windowTimeoutS: windowTimeout, minFPS: minFPS, sustainS: sustain, requireScreenshot: !noScreenshot)

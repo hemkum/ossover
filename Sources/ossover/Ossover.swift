@@ -17,9 +17,9 @@ struct Ossover: AsyncParsableCommand {
         abstract: "Run Windows games on macOS with Wine, DXMT and msync. Free software, no stores.",
         discussion: """
             Everything lives under $OSSOVER_HOME (default ~/Library/Application Support/ossover): engines, \
-            renderer packs, bottles, downloads and logs. Manifests and recipes come from the repository \
-            checkout (engines/*.json, renderers/*.json, recipes/*.json), found from the working directory \
-            or $OSSOVER_REPO.
+            renderer packs, bottles, downloads and logs. Manifests and recipes (engines/*.json, \
+            renderers/*.json, recipes/*.json) come from Ossover.app's Resources folder, $OSSOVER_RESOURCES \
+            (or $OSSOVER_REPO), or the repository checkout above the binary or the working directory.
             """,
         version: "0.1.0",
         subcommands: [DoctorCommand.self, EngineCommand.self, RendererCommand.self, BottleCommand.self,

@@ -40,7 +40,7 @@ struct BottleCommand: AsyncParsableCommand {
             let settings = BottleSettings(windowsVersion: winver, sync: sync, renderer: renderer, retina: retina || hires,
                                           dpi: dpi ?? (hires ? Prefix.highResolutionDPI : 96), isolateUserFolders: isolateUserFolders)
             let bottle = try BottleStore(paths: paths).create(name: name, engineID: engineID, settings: settings)
-            let session = try BottleSession.open(name, paths: paths)
+            let session = try PlaySession.open(name, paths: paths)
             print("created bottle \(bottle.name) with engine \(engineID) at \(session.layout.root.path)")
             session.warnAboutSync()
             if sync == .msync {
@@ -144,7 +144,7 @@ struct BottleCommand: AsyncParsableCommand {
             if bottle.settings.sync != previousSync, !noApply, !engineSwitched {
                 // Decision 19: one WINEMSYNC per wineserver lifetime; a server started with the old
                 // mode is stopped now so the next launch (or the winecfg below) starts a fresh one.
-                let session = try BottleSession.open(name, paths: global.paths)
+                let session = try PlaySession.open(name, paths: global.paths)
                 let check = try await session.runner.checkServerSync(restartServer: true)
                 Console.note("sync \(previousSync.rawValue) → \(bottle.settings.sync.rawValue): \(check.summary)")
             }
@@ -152,7 +152,7 @@ struct BottleCommand: AsyncParsableCommand {
                 // The prefix-init steps the next launch runs on the new engine apply winver and the registry values.
                 Console.note("winver/registry values apply at the prefix re-init on the next launch")
             } else if touchesWine, !noApply {
-                let session = try BottleSession.open(name, paths: global.paths)
+                let session = try PlaySession.open(name, paths: global.paths)
                 if session.layout.prefixInitialised {
                     Console.note("applying winver and registry values to the prefix, then rebooting it (RetinaMode is read once per process)")
                     let report = try await Prefix.applySettings(bottle: session.bottle, engine: session.engine, layout: session.layout,
@@ -172,7 +172,7 @@ struct BottleCommand: AsyncParsableCommand {
         /// The settings were chosen against the old engine: warn when the new one lacks the sync
         /// mode or cannot run the renderer (the launch would fail or fall back later).
         func warnAboutEngineFit(_ engineID: String) {
-            guard let session = try? BottleSession.open(name, paths: global.paths) else { return }
+            guard let session = try? PlaySession.open(name, paths: global.paths) else { return }
             session.warnAboutSync()
             do {
                 _ = try session.resolveRenderer()
@@ -214,7 +214,7 @@ struct BottleCommand: AsyncParsableCommand {
                     : "prefix not booted; the first launch boots it on engine \(result.bottle.engineID)")
             }
             // The settings came from the source: warn when the clone's engine lacks the sync mode or the renderer.
-            if let session = try? BottleSession.open(destination, paths: global.paths) {
+            if let session = try? PlaySession.open(destination, paths: global.paths) {
                 session.warnAboutSync()
                 do {
                     _ = try session.resolveRenderer()
@@ -239,7 +239,7 @@ struct BottleCommand: AsyncParsableCommand {
                 guard force else {
                     throw OssoverError.invalid("bottle \(name) has \(running.count) running Wine process(es); pass --force to stop them")
                 }
-                if let session = try? BottleSession.open(name, paths: global.paths) {
+                if let session = try? PlaySession.open(name, paths: global.paths) {
                     let report = try await session.runner.shutdown()
                     Console.note(report.summary)
                 } else {

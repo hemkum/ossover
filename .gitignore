@@ -24,3 +24,4 @@ scripts/probes/*.exe
 !.env.*.example
 __pycache__/
 *.pyc
+/dist/

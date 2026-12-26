@@ -33,8 +33,9 @@ public enum Winetricks {
     public static func installedScript(paths: OssoverPaths) -> URL { paths.tools.appending(path: scriptName) }
 
     /// The checkout's `scripts/vendor/winetricks`: under `repoRoot` when one is given (and only
-    /// there), else the first of `cwd` and its parents, then the running executable's directory
-    /// and its parents (`.build-*/debug/ossover` sits inside the checkout), that holds one.
+    /// there), else `Contents/Resources/winetricks` of the `.app` that holds the executable, else the
+    /// first of `cwd` and its parents, then the running executable's directory and its parents
+    /// (`.build-*/debug/ossover` sits inside the checkout), that holds one.
     public static func vendoredScript(repoRoot: URL? = nil,
                                       cwd: URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true),
                                       executable: URL? = Bundle.main.executableURL) -> URL? {
@@ -44,7 +45,15 @@ public enum Winetricks {
             return fm.isReadableFile(atPath: url.path) ? url : nil
         }
         var roots = ancestors(of: cwd)
-        if let executable { roots += ancestors(of: executable.resolvingSymlinksInPath().deletingLastPathComponent()) }
+        if let executable {
+            let exe = executable.resolvingSymlinksInPath()
+            // A packaged app and its bundled CLI: make-app.sh copies the pinned script to Contents/Resources.
+            if let bundled = ResourceLocator.bundleResources(executable: exe)?.appending(path: scriptName),
+               fm.isReadableFile(atPath: bundled.path) {
+                return bundled
+            }
+            roots += ancestors(of: exe.deletingLastPathComponent())
+        }
         return roots.map { $0.appending(path: vendorRelativePath) }.first { fm.isReadableFile(atPath: $0.path) }
     }
 

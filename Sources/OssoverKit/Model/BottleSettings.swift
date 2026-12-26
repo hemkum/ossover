@@ -84,6 +84,9 @@ public struct BottleSettings: Codable, Equatable, Sendable {
     public var dlssMetalFX: Bool
     /// `HKCU\Software\Wine\Mac Driver\CaptureDisplaysForFullscreen`.
     public var captureDisplaysForFullscreen: Bool
+    /// `HKCU\Software\Wine\Mac Driver\UsePreciseScrolling`: trackpad scrolling as many small wheel steps (Wine's
+    /// default) or as whole 120-unit notches. Off helps a game that scrolls too far on a trackpad.
+    public var preciseScrolling: Bool
     /// Keep `drive_c/users/<u>/Documents` & co. inside the prefix instead of symlinks to ~/.
     public var isolateUserFolders: Bool
     /// Extra `WINEDLLOVERRIDES` fragments ("amd_ags_x64=", "dxgi=n,b"), appended after the renderer's.
@@ -94,7 +97,7 @@ public struct BottleSettings: Codable, Equatable, Sendable {
     public init(windowsVersion: WindowsVersion = .win10, sync: SyncMode = .msync, renderer: RendererChoice = .auto,
                 retina: Bool = true, dpi: Int = 96, advertiseAVX: Bool = true, metalHUD: Bool = false,
                 metalHUDLog: Bool = false, dlssMetalFX: Bool = false, captureDisplaysForFullscreen: Bool = false,
-                isolateUserFolders: Bool = true, dllOverrides: [String] = [], env: [String: String] = [:]) {
+                preciseScrolling: Bool = true, isolateUserFolders: Bool = true, dllOverrides: [String] = [], env: [String: String] = [:]) {
         self.windowsVersion = windowsVersion
         self.sync = sync
         self.renderer = renderer
@@ -105,6 +108,7 @@ public struct BottleSettings: Codable, Equatable, Sendable {
         self.metalHUDLog = metalHUDLog
         self.dlssMetalFX = dlssMetalFX
         self.captureDisplaysForFullscreen = captureDisplaysForFullscreen
+        self.preciseScrolling = preciseScrolling
         self.isolateUserFolders = isolateUserFolders
         self.dllOverrides = dllOverrides
         self.env = env
@@ -112,7 +116,7 @@ public struct BottleSettings: Codable, Equatable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case windowsVersion, sync, renderer, retina, dpi, advertiseAVX, metalHUD, metalHUDLog, dlssMetalFX,
-             captureDisplaysForFullscreen, isolateUserFolders, dllOverrides, env
+             captureDisplaysForFullscreen, preciseScrolling, isolateUserFolders, dllOverrides, env
     }
 
     /// Missing keys take the defaults, so a bottle.json written before a setting existed still loads.
@@ -129,6 +133,7 @@ public struct BottleSettings: Codable, Equatable, Sendable {
         metalHUDLog = try c.decodeIfPresent(Bool.self, forKey: .metalHUDLog) ?? d.metalHUDLog
         dlssMetalFX = try c.decodeIfPresent(Bool.self, forKey: .dlssMetalFX) ?? d.dlssMetalFX
         captureDisplaysForFullscreen = try c.decodeIfPresent(Bool.self, forKey: .captureDisplaysForFullscreen) ?? d.captureDisplaysForFullscreen
+        preciseScrolling = try c.decodeIfPresent(Bool.self, forKey: .preciseScrolling) ?? d.preciseScrolling
         isolateUserFolders = try c.decodeIfPresent(Bool.self, forKey: .isolateUserFolders) ?? d.isolateUserFolders
         dllOverrides = try c.decodeIfPresent([String].self, forKey: .dllOverrides) ?? d.dllOverrides
         env = try c.decodeIfPresent([String: String].self, forKey: .env) ?? d.env

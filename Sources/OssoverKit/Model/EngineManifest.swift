@@ -63,18 +63,23 @@ public struct EngineCapabilities: Codable, Equatable, Sendable {
     public var dllPathPrepend: Bool
     /// The tree carries CrossOver's D3DMetal glue (`CX_APPLEGPTK_LIBD3DSHARED_PATH` loader hook).
     public var d3dmetalHost: Bool
+    /// `winemac.so` carries the winecx cross-process child-window route (`setContainer:frame:`,
+    /// `WM_MACDRV_CREATE_REMOTE_LAYER`): a Vulkan present from another process reaches the screen.
+    /// Steam's web view draws only with it (recipes/steam.json). ossover-specific, measured 2026-12-04.
+    public var macdrvRemoteLayer: Bool
 
     public init(msync: Bool = false, esync: Bool = false, wow64: Bool = false, macdrvExports: Bool = false,
-                dllPathPrepend: Bool = false, d3dmetalHost: Bool = false) {
+                dllPathPrepend: Bool = false, d3dmetalHost: Bool = false, macdrvRemoteLayer: Bool = false) {
         self.msync = msync
         self.esync = esync
         self.wow64 = wow64
         self.macdrvExports = macdrvExports
         self.dllPathPrepend = dllPathPrepend
         self.d3dmetalHost = d3dmetalHost
+        self.macdrvRemoteLayer = macdrvRemoteLayer
     }
 
-    enum CodingKeys: String, CodingKey { case msync, esync, wow64, macdrvExports, dllPathPrepend, d3dmetalHost }
+    enum CodingKeys: String, CodingKey { case msync, esync, wow64, macdrvExports, dllPathPrepend, d3dmetalHost, macdrvRemoteLayer }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -84,6 +89,7 @@ public struct EngineCapabilities: Codable, Equatable, Sendable {
         macdrvExports = try c.decodeIfPresent(Bool.self, forKey: .macdrvExports) ?? false
         dllPathPrepend = try c.decodeIfPresent(Bool.self, forKey: .dllPathPrepend) ?? false
         d3dmetalHost = try c.decodeIfPresent(Bool.self, forKey: .d3dmetalHost) ?? false
+        macdrvRemoteLayer = try c.decodeIfPresent(Bool.self, forKey: .macdrvRemoteLayer) ?? false
     }
 
     /// The capability names a recipe's `requires.capabilities` may use.
@@ -98,6 +104,7 @@ public struct EngineCapabilities: Codable, Equatable, Sendable {
         case "macdrvExports": return macdrvExports
         case "dllPathPrepend": return dllPathPrepend
         case "d3dmetalHost": return d3dmetalHost
+        case "macdrvRemoteLayer": return macdrvRemoteLayer
         default: return nil
         }
     }

@@ -226,7 +226,7 @@ import json, sys
 p = sys.argv[1]
 with open(p) as f:
     manifest = json.load(f)
-manifest["source"]["url"] = "file:///Users/synthetic-test/engine.tar.xz"
+manifest["source"]["url"] = "file:///Users/st/engine.tar.xz"
 with open(p, "w") as f:
     json.dump(manifest, f)
 PY

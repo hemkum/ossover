@@ -148,10 +148,10 @@ final class FakePrefixProcess: Sendable {
     func displayBatch() {
         let settings = BottleSettings(retina: true, dpi: Prefix.highResolutionDPI, captureDisplaysForFullscreen: true)
         let display = Prefix.displayEntries(for: settings)
-        #expect(display.map(\.key) == [Prefix.macDriverKey, Prefix.macDriverKey, Prefix.desktopKey])
-        #expect(display.map(\.name) == ["RetinaMode", "CaptureDisplaysForFullscreen", "LogPixels"])
-        #expect(display.map(\.data) == ["y", "y", "192"])
-        #expect(display.map(\.type) == [.string, .string, .dword])
+        #expect(display.map(\.key) == [Prefix.macDriverKey, Prefix.macDriverKey, Prefix.macDriverKey, Prefix.desktopKey])
+        #expect(display.map(\.name) == ["RetinaMode", "CaptureDisplaysForFullscreen", "UsePreciseScrolling", "LogPixels"])
+        #expect(display.map(\.data) == ["y", "y", "y", "192"])
+        #expect(display.map(\.type) == [.string, .string, .string, .dword])
         #expect(Prefix.highResolutionDPI == 192, "U-6: the plan's assumption, not a CrossOver observation")
         #expect(Prefix.macDriverKey == #"HKCU\Software\Wine\Mac Driver"#)
         #expect(Prefix.desktopKey == #"HKCU\Control Panel\Desktop"#)
@@ -164,7 +164,7 @@ final class FakePrefixProcess: Sendable {
                     "no reader for CX's Systray\\Hidden / X11 Driver\\ShowSystray in the 26.3.0 tree (L-38)")
             #expect(!entry.key.hasPrefix("HKLM"), "nothing version-related: winecfg -v writes CurrentBuild/UBR itself (L-38)")
         }
-        #expect(Prefix.displayEntries(for: BottleSettings(retina: false, dpi: 96)).map(\.data) == ["n", "n", "96"])
+        #expect(Prefix.displayEntries(for: BottleSettings(retina: false, dpi: 96, preciseScrolling: false)).map(\.data) == ["n", "n", "n", "96"])
         #expect(Prefix.winebootEnvironment == ["WINEARCH": "win64"], "64-bit prefixes only (L-43)")
         #expect(Prefix.wineArch == "win64")
     }
@@ -202,7 +202,7 @@ final class FakePrefixProcess: Sendable {
         #expect(calls.count == 4)
         #expect(calls[1].hasPrefix("wine regedit /S "))
         #expect(Array(calls.suffix(2)) == ["wineserver -k", "wineserver -w"], "wineserver -k → -w: the next launch starts a fresh server")
-        #expect(lines.lines.contains("registry: RetinaMode=n, CaptureDisplaysForFullscreen=n, LogPixels=120"))
+        #expect(lines.lines.contains("registry: RetinaMode=n, CaptureDisplaysForFullscreen=n, UsePreciseScrolling=y, LogPixels=120"))
 
         let full = try await Prefix.applySettings(bottle: bottle, engine: engine, layout: layout, restart: true)
         #expect(full != nil)
@@ -504,6 +504,12 @@ final class FakePrefixProcess: Sendable {
                 == #"pid 41 /e/wine/bin/wineserver; pid 42 /e/wine/bin/wine64-preloader C:\windows\system32\notepad.exe"#,
                 "by pid, environment words stripped")
         #expect(WineServer.describe([]).isEmpty)
+        let epic = ProcessEntry(pid: 7, command: #"/e/wine64-preloader C:\Games\G\G.exe -AUTH_PASSWORD=0123abcd -epicuserid=42 -epicapp=G"#)
+        #expect(WineServer.describe([epic]) == #"pid 7 /e/wine64-preloader C:\Games\G\G.exe -AUTH_PASSWORD=[redacted] -epicuserid=[redacted] -epicapp=G"#,
+                "an Epic game's token and account id never reach `bottle stop` output or busy errors")
+        let spaced = ProcessEntry(pid: 8, command: #"/e/wine64-preloader C:\G.exe -epicusername=First Middle Last -epicuserid=42 -epicapp=G"#)
+        #expect(WineServer.describe([spaced]) == #"pid 8 /e/wine64-preloader C:\G.exe -epicusername=[redacted] -epicuserid=[redacted] -epicapp=G"#,
+                "a display name with spaces is hidden whole: ps joins argv with spaces")
         #expect(WineServer.stopCommand == "ossover bottle stop")
         #expect(WineServer.busyClause(bottle: "b", live: [Self.notepad])
                 == #"1 Wine process(es) still run in its prefix: pid 42 /e/wine/bin/wine64-preloader C:\windows\system32\notepad.exe. "#
