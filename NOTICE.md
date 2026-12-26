@@ -38,7 +38,9 @@ Runtime components ossover downloads or builds at run time (not in this reposito
 - Wine (LGPL-2.1-or-later), including the CodeWeavers CrossOver patch set published at
   https://www.codeweavers.com/crossover/source
 - msync (LGPL-2.1) — https://github.com/marzent/wine-msync
-- DXMT (MIT ≤0.80, LGPL-2.1-or-later after) — https://github.com/3Shain/dxmt
+- DXMT (MIT up to 0.80, LGPL-2.1-or-later from 0.81) — https://github.com/3Shain/dxmt. ossover downloads
+  DXMT 0.81 from the upstream release at install time and uses it in place of the DXMT 0.80 that the
+  bootstrap engine bundles. ossover does not redistribute it.
 - DXVK-macOS (zlib) — https://github.com/Gcenx/DXVK-macOS
 - MoltenVK (Apache-2.0) — https://github.com/KhronosGroup/MoltenVK
 - GStreamer (LGPL-2.1), FFmpeg (LGPL-2.1), wine-mono, wine-gecko

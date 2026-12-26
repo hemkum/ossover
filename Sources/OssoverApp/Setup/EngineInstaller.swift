@@ -77,6 +77,7 @@ final class EngineInstaller {
     /// The status line for a line of `EngineStore.install`'s log, or nil to keep the current one.
     nonisolated static func status(forLog line: String) -> String? {
         let steps: [(prefix: String, text: String)] = [
+            ("replacing the bundled DXMT", "Downloading the newer DXMT"),
             ("extracting", "Unpacking the engine"),
             ("removing", "Preparing the files"),
             ("probing", "Checking what the engine supports"),

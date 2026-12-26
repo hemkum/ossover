@@ -36,7 +36,14 @@ import Testing
 
     @Test func shippedRendererManifestsValidate() throws {
         let catalog = try RendererStore.catalog(in: Fixtures.repoRoot.appending(path: "renderers"))
-        #expect(catalog.map(\.id).sorted() == ["dxmt-0.80", "dxvk-macos-1.10.3"])
+        #expect(catalog.map(\.id).sorted() == ["dxmt-0.80", "dxmt-0.81", "dxvk-macos-1.10.3"])
+        let dxmt081 = try #require(catalog.first { $0.id == "dxmt-0.81" })
+        #expect(dxmt081.source?.isPinned == true)
+        #expect(dxmt081.source?.license == "LGPL-2.1-or-later")
+        #expect(dxmt081.source?.size == 35_092_578)
+        #expect(dxmt081.builtinMarked)
+        #expect(dxmt081.layout.unix == ["winemetal.so"])
+        #expect(dxmt081.layout.pe32 == ["d3d10core.dll", "d3d11.dll", "dxgi.dll", "winemetal.dll"])
         let dxmt = try #require(catalog.first { $0.id == "dxmt-0.80" })
         #expect(dxmt.kind == .dxmt)
         #expect(dxmt.builtinMarked)

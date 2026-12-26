@@ -12,7 +12,7 @@ touch.
 | Read | Why |
 |---|---|
 | [`README.md`](README.md) | What works, how the layers fit, the honest status |
-| [`docs/rea/decisions.md`](docs/rea/decisions.md) | The 39 design decisions the evidence produced; each cites a ledger row. Code must agree with them or change them |
+| [`docs/rea/decisions.md`](docs/rea/decisions.md) | The 40 design decisions the evidence produced; each cites a ledger row. Code must agree with them or change them |
 | [`docs/rea/ledger.md`](docs/rea/ledger.md) | 82 rows, one per question: observed / inferred / unknown, authority, evidence IDs. The source of truth for "why does ossover do X" |
 | [`docs/rea/unknowns.md`](docs/rea/unknowns.md) | Open questions (`U-n`). Do not resolve one by guessing |
 | [`docs/rea/README.md`](docs/rea/README.md) | Scope and labelling of the REA pass, tool versions, evidence files |
@@ -40,7 +40,7 @@ Sources/OssoverKit/          the library (no CLI, no UI)
 Sources/ossover/             the CLI: one file per command group (DoctorCommand, EngineCommands, BottleCommands, RunCommand, …)
 Tests/OssoverKitTests/       Swift Testing; Tests/Fixtures/{manifests,bottles,recipes,hudlogs,acf}
 engines/*.json               engine manifests (URL + sha256 + capabilities); x64-frankea-… is the bootstrap, x64-gcenx-… the control
-renderers/*.json             renderer pack manifests (DXMT 0.80, DXVK-macOS 1.10.3)
+renderers/*.json             renderer pack manifests (DXMT 0.80, DXMT 0.81, DXVK-macOS 1.10.3)
 recipes/*.json               CC0 recipes + _schema.json
 engine/                      inputs.json (pins), patches/, build.sh, package.sh, manifest.py, gates.sh, selftest.sh
 scripts/vendor/winetricks    pinned winetricks (LGPL-2.1+), sha256 beside it

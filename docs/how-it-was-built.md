@@ -73,7 +73,7 @@ two documents the code is held to:
 - [`ledger.md`](rea/ledger.md): **82 rows**, one per question, each marked **observed** (the artifact says so),
   **inferred** (an analyst's reading of observed facts) or **unknown**, with its authority (`shipped-artifact`,
   `historical-reference` for the published source, `analyst-inference`) and its evidence IDs.
-- [`decisions.md`](rea/decisions.md): **39 decisions** (38 from the pass plus one added out of sequence by the
+- [`decisions.md`](rea/decisions.md): **40 decisions** (38 from the pass, decision 40 for the DXMT 0.81 swap, plus one added out of sequence by the
   verification), each pointing at the rows that justify it and marked "Confirmed" (the code already does this) or
   "Change" (the code must move).
 

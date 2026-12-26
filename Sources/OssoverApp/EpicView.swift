@@ -26,7 +26,11 @@ struct EpicView: View {
         .navigationTitle("Epic Games")
         .toolbar {
             if epic.isSignedIn {
+                if app.isLoading {
+                    ProgressView().controlSize(.small).help("Loading the Epic list")
+                }
                 Button("Refresh", systemImage: "arrow.clockwise") { Task { await app.reload() } }
+                    .disabled(app.isLoading)
                 Button("Sign Out") { Task { await epic.signOut() } }
                     .disabled(!epic.queue.isEmpty)
             }
@@ -93,54 +97,66 @@ private struct EpicGameList: View {
 
     var body: some View {
         let games = epic.games
-        if games.isEmpty {
+        if games.isEmpty && app.isLoading {
+            ProgressView("Loading your Epic games. Epic can take up to a minute to answer.")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if games.isEmpty {
             ContentUnavailableView {
                 Label("No Epic games", systemImage: "bag")
             } description: {
                 Text("This account has no Windows games, or the list did not load. Click Refresh to try again.")
             } actions: {
-                Button("Refresh") { Task { await app.reload() } }
+                Button("Refresh") { Task { await app.reload() } }.disabled(app.isLoading)
             }
         } else {
-            List {
-                ForEach(games) { entry in
-                    EpicGameRow(entry: entry, epic: epic)
+            // Same cover grid as the Steam and Library pages.
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 20)], spacing: 24) {
+                    ForEach(games) { EpicGameTile(entry: $0, epic: epic) }
                 }
-                Section { KnownLimits() }
+                .padding(20)
+                KnownLimits().frame(maxWidth: .infinity, alignment: .leading).padding(20)
             }
         }
     }
 }
 
-private struct EpicGameRow: View {
+/// One Epic game: cover, title and one button or the download progress.
+private struct EpicGameTile: View {
     @Environment(AppModel.self) private var app
     let entry: LibraryEntry
     let epic: EpicModel
 
     var body: some View {
-        HStack(spacing: 12) {
-            CoverImage(title: entry.title, url: entry.coverURL).frame(width: 44)
-            Text(entry.title).font(.headline)
-            Spacer()
-            switch entry.installState {
-            case .installed:
-                Button("Play", systemImage: "play.fill") { Task { await app.play(entry.id) } }
-                    .buttonStyle(.borderedProminent)
-            case .installing(let fraction):
-                if epic.isQueued(entry) {
-                    Text("Waiting").foregroundStyle(.secondary)
-                } else if let fraction {
-                    ProgressView(value: fraction).frame(width: 140)
-                    Text(fraction, format: .percent.precision(.fractionLength(0))).monospacedDigit().frame(width: 44)
-                } else {
-                    ProgressView().controlSize(.small)
-                    Text("Starting").foregroundStyle(.secondary)
-                }
-            case .notInstalled:
-                Button("Install", systemImage: "arrow.down.circle") { epic.install(entry) }
+        VStack(alignment: .leading, spacing: 6) {
+            CoverImage(title: entry.title, url: entry.coverURL)
+            Text(entry.title).font(.headline).lineLimit(1).help(entry.title)
+            // A reload resets queued games to not installed, so the queue is checked first.
+            if epic.isQueued(entry) {
+                Text("Waiting").font(.caption).foregroundStyle(.secondary)
+            } else {
+                state
             }
         }
-        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder
+    private var state: some View {
+        switch entry.installState {
+        case .installed:
+            Button("Play", systemImage: "play.fill") { Task { await app.play(entry.id) } }
+                .buttonStyle(.borderedProminent)
+        case .installing(let fraction):
+            if let fraction {
+                ProgressView(value: fraction) {
+                    Text(fraction, format: .percent.precision(.fractionLength(0))).font(.caption).monospacedDigit()
+                }
+            } else {
+                ProgressView { Text("Starting").font(.caption) }.progressViewStyle(.linear)
+            }
+        case .notInstalled:
+            Button("Install", systemImage: "arrow.down.circle") { epic.install(entry) }
+        }
     }
 }
 

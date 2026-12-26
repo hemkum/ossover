@@ -122,9 +122,12 @@ public struct LibraryIndex: Sendable {
                 out.append(item)
             }
         }
-        return out.sorted {
-            let order = $0.title.localizedStandardCompare($1.title)
-            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
-        }
+        return out.sorted(by: Self.titleOrder)
+    }
+
+    /// The library order: by title, then by id when two titles are equal.
+    public static func titleOrder(_ a: LibraryItem, _ b: LibraryItem) -> Bool {
+        let order = a.title.localizedStandardCompare(b.title)
+        return order == .orderedSame ? a.id < b.id : order == .orderedAscending
     }
 }

@@ -82,7 +82,10 @@ public struct EngineStore: Sendable {
     /// - `progress`: download progress.
     /// - `log`: one line per step, including every warning (a capability the manifest got wrong,
     ///   Rosetta missing, a tool that could not run).
+    /// - `catalog`: renderer pins for `bundledDXMTUpdate`; an eligible engine gets the newest
+    ///   pinned DXMT in place of its bundled one before it is hashed (decision 40).
     public func install(_ manifest: EngineManifest, replace: Bool = false, force: Bool = false,
+                        catalog: [RendererPackManifest] = RendererStore.shippedCatalog(),
                         progress: DownloadProgressHandler? = nil, log: Log? = nil) async throws -> Engine {
         try manifest.validate()
         guard manifest.source.isPinned else {
@@ -123,12 +126,21 @@ public struct EngineStore: Sendable {
             try await Tar.extract(archive, into: destination, stripComponents: spec.strip)
             try Task.checkCancellation()
             try Self.requireNoEscapingSymlinks(under: staging, what: "engine \(manifest.id)")
-            let packagerSums = try Self.verifyPackagerSums(in: destination, under: staging, engineID: manifest.id, log: log)
+            var packagerSums = try Self.verifyPackagerSums(in: destination, under: staging, engineID: manifest.id, log: log)
 
             log?("removing \(Self.quarantineAttribute)")
             try await Self.stripQuarantine(staging, log: log)
 
             var installed = try Self.normalizeBundledRenderers(manifest, root: staging, log: log)
+            if let pin = Self.bundledDXMTUpdate(for: Engine(root: staging, manifest: installed), catalog: catalog), let source = pin.source {
+                let previous = installed.bundledRenderer(.dxmt)
+                log?("replacing the bundled DXMT \(previous?.version ?? "?") with \(pin.version): fetching \(source.url.absoluteString)")
+                let dxmtArchive = try await Download.fetch(source, into: paths.downloads, progress: progress)
+                installed = try await Self.replaceBundledDXMT(root: staging, manifest: installed, pack: pin, archive: dxmtArchive, log: log)
+                if let previous { try? fm.removeItem(at: staging.appending(path: previous.path)) }
+                let replaced = Set(Self.winemetalTrio.map { "\(installed.paths.libWine)/\($0)" })
+                packagerSums.removeAll { replaced.contains($0.path) }
+            }
             let staged = Engine(root: staging, manifest: installed)
             try staged.validateLayout()
 
@@ -268,6 +280,161 @@ public struct EngineStore: Sendable {
             }
         }
         return out
+    }
+
+    // MARK: Bundled DXMT update
+    // ossover-specific (decision 40): CrossOver never swaps its bundled DXMT or winemetal pair.
+
+    /// The DXMT files a strategy-B engine loads from its own `lib/wine` (decision 12), relative to it.
+    public static let winemetalTrio = [
+        "\(EngineArch.x86_64.unixLibDir)/\(RendererResolver.winemetalUnixName)",
+        "\(EngineArch.x86_64.pe64LibDir)/winemetal.dll",
+        "\(EngineArch.pe32LibDir)/winemetal.dll",
+    ]
+
+    /// The newest pinned DXMT in `catalog` that is newer than the engine's bundled DXMT and fits
+    /// it, or nil. Only a strategy-B engine (no `dllPathPrepend`) that bundles DXMT and ships its
+    /// own `x86_64-unix/winemetal.so` plus both PE directories qualifies (decision 40). Pure apart
+    /// from file-existence checks.
+    public static func bundledDXMTUpdate(for engine: Engine, catalog: [RendererPackManifest]) -> RendererPackManifest? {
+        guard !engine.capabilities.dllPathPrepend, let have = engine.manifest.bundledRenderer(.dxmt)?.version.flatMap(Version.init) else { return nil }
+        let needed = [winemetalTrio[0], EngineArch.x86_64.pe64LibDir, EngineArch.pe32LibDir]
+        guard needed.allSatisfy({ FileManager.default.fileExists(atPath: engine.libWine.appending(path: $0).path) }) else { return nil }
+        return catalog
+            .filter { $0.kind == .dxmt && $0.source?.isPinned == true && $0.unmet(by: engine.manifest).isEmpty }
+            .compactMap { pin in Version(pin.version).map { (pin, $0) } }
+            .filter { $0.1 > have }
+            .max { $0.1 < $1.1 }?.0
+    }
+
+    /// Puts the DXMT release `archive` (pinned by `pack`) in place of the engine's bundled DXMT
+    /// under `root` and returns the manifest to save; saves nothing itself. The D3D DLLs land in
+    /// `overlays/<pack id>` (PE only, as the bundle had), and the winemetal trio is renamed into
+    /// `lib/wine` so the PE DLLs and `winemetal.so` come from one release. Every target is replaced
+    /// by rename(2): a running process keeps the inode it mapped. Running it again after an
+    /// interruption finishes the job.
+    static func replaceBundledDXMT(root: URL, manifest: EngineManifest, pack: RendererPackManifest, archive: URL,
+                                   log: Log? = nil) async throws -> EngineManifest {
+        let fm = FileManager.default
+        guard let index = manifest.bundledRenderers.firstIndex(where: { $0.kind == .dxmt }) else {
+            throw OssoverError.invalid("engine \(manifest.id) bundles no DXMT")
+        }
+        let old = manifest.bundledRenderers[index].version ?? "?"
+        // A sibling of the engine root: same volume for rename(2), and no manifest.json, so never listed as an engine.
+        let staging = root.deletingLastPathComponent().appending(path: ".\(manifest.id).\(pack.id)\(stagingSuffix)", directoryHint: .isDirectory)
+        try? fm.removeItem(at: staging)
+        defer { try? fm.removeItem(at: staging) }
+
+        let spec = pack.source?.extract ?? ExtractSpec(strip: 1, into: RendererStore.wineDirectoryName)
+        let wineDir = spec.destination(under: staging)
+        log?("unpacking \(pack.id) into \(spec.into) (strip \(spec.strip))")
+        try await Tar.extract(archive, into: wineDir, stripComponents: spec.strip)
+        try Task.checkCancellation()
+        try requireNoEscapingSymlinks(under: staging, what: "renderer \(pack.id)")
+        try await stripQuarantine(staging, log: log)
+        try RendererPack(root: wineDir, manifest: pack).validateLayout()
+        for path in winemetalTrio where !fm.fileExists(atPath: wineDir.appending(path: path).path) {
+            throw OssoverError.invalid("renderer \(pack.id): the archive has no \(path)")
+        }
+        for name in (try? fm.contentsOfDirectory(atPath: wineDir.path)) ?? [] where name.hasPrefix("aarch64-") {
+            try? fm.removeItem(at: wineDir.appending(path: name))
+        }
+
+        let overlayPath = "\(Engine.overlaysDirectoryName)/\(pack.id)"
+        let overlay = root.appending(path: overlayPath, directoryHint: .isDirectory)
+        do {
+            if fm.fileExists(atPath: overlay.path) { try fm.removeItem(at: overlay) }
+            try fm.createDirectory(at: overlay.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fm.moveItem(at: wineDir, to: overlay)
+        } catch {
+            throw OssoverError.io("cannot move \(pack.id) to \(overlay.path): \(error.localizedDescription)")
+        }
+
+        let lib = Engine(root: root, manifest: manifest).libWine
+        // Every copy is made before the first rename, so once lib/wine starts to change only rename(2) can fail.
+        var swaps = [(target: lib.appending(path: winemetalTrio[0]), source: overlay.appending(path: winemetalTrio[0]))]
+        defer { for swap in swaps.dropFirst() { try? fm.removeItem(at: swap.source) } }
+        for path in winemetalTrio.dropFirst() {
+            let target = lib.appending(path: path)
+            let temp = target.deletingLastPathComponent().appending(path: ".\(target.lastPathComponent).\(pack.id).tmp")
+            try? fm.removeItem(at: temp)
+            do {
+                try fm.copyItem(at: overlay.appending(path: path), to: temp)
+            } catch {
+                throw OssoverError.io("cannot copy \(path) to \(temp.path): \(error.localizedDescription)")
+            }
+            swaps.append((target, temp))
+        }
+        for swap in swaps { try atomicReplace(swap.target, with: swap.source) }
+        _ = Darwin.rmdir(overlay.appending(path: EngineArch.x86_64.unixLibDir).path)   // only when empty: the overlay stays PE only
+        log?("bundled dxmt: \(old) → \(pack.version) at \(overlayPath); winemetal.so and both winemetal.dll renamed into lib/wine")
+
+        let layout = RendererStore.layout(ofWineDir: overlay)
+        let marked = layout.pe.first.flatMap { RendererStore.isBuiltinMarked(overlay.appending(path: "\(EngineArch.x86_64.pe64LibDir)/\($0)")) }
+        var out = manifest
+        out.bundledRenderers[index] = BundledRenderer(kind: .dxmt, version: pack.version, path: overlayPath, layout: layout, builtinMarked: marked)
+        out.displayName = out.displayName.replacingOccurrences(of: "DXMT \(old)", with: "DXMT \(pack.version)")
+        out.notes.append("ossover replaced the bundled DXMT \(old) with \(pack.id) (\(pack.source?.url.absoluteString ?? "no source"), sha256 \(pack.source?.sha256 ?? "?")): D3D DLLs in \(overlayPath), winemetal.so and both winemetal.dll renamed into lib/wine (decision 40).")
+        return out
+    }
+
+    /// Replaces the bundled DXMT of an installed engine with the newest pin `bundledDXMTUpdate`
+    /// finds (ossover-specific, decision 40). Refused while a process runs from the engine unless
+    /// `force`: a process that starts later in a running bottle loads the prefix's old D3D DLLs
+    /// against the new winemetal pair. Each bottle copies the new D3D DLLs at its next start.
+    public func updateBundledDXMT(_ engine: Engine, force: Bool = false, catalog: [RendererPackManifest] = RendererStore.shippedCatalog(),
+                                  progress: DownloadProgressHandler? = nil, log: Log? = nil) async throws -> Engine {
+        guard let pin = Self.bundledDXMTUpdate(for: engine, catalog: catalog), let source = pin.source else {
+            let have = engine.manifest.bundledRenderer(.dxmt)?.version.map { "DXMT \($0)" } ?? "no bundled DXMT"
+            throw OssoverError.invalid("no DXMT update applies to engine \(engine.id) (it has \(have))")
+        }
+        try await Self.requireNotInUse(engineID: engine.id, root: engine.root, force: force)
+        // Read before anything changes, so a missing or unreadable SHA256SUMS cannot strand a half-done swap.
+        let sumsURL = engine.sha256sumsURL
+        var entries: [SHA256Hasher.Entry]
+        do {
+            entries = SHA256Hasher.parseSums(try String(contentsOf: sumsURL, encoding: .utf8))
+        } catch {
+            throw OssoverError.io("cannot read \(sumsURL.path): \(error.localizedDescription)")
+        }
+        guard FileManager.default.isWritableFile(atPath: engine.root.path) else {
+            throw OssoverError.io("cannot write in \(engine.root.path)")
+        }
+        try paths.ensureLayout()
+        log?("fetching \(source.url.absoluteString)")
+        let archive = try await Download.fetch(source, into: paths.downloads, progress: progress)
+        log?("verified \(archive.lastPathComponent) (sha256 \(source.sha256.prefix(12))…)")
+        try Task.checkCancellation()
+
+        // Checked again: the download may have taken a while.
+        try await Self.requireNotInUse(engineID: engine.id, root: engine.root, force: force)
+        if force, let running = try? await ProcessTable.processes(underExecutable: engine.root), !running.isEmpty {
+            log?("warning: \(running.count) process(es) run from engine \(engine.id) (pids \(running.map(String.init).joined(separator: ", "))); a process that starts in their bottles loads the old D3D DLLs against the new winemetal until each bottle stops")
+        }
+        let updated = try await Self.replaceBundledDXMT(root: engine.root, manifest: engine.manifest, pack: pin, archive: archive, log: log)
+
+        // The .so always (it is Mach-O); a PE only when the packager listed it.
+        for path in Self.winemetalTrio.map({ "\(engine.manifest.paths.libWine)/\($0)" })
+        where path.hasSuffix(".so") || entries.contains(where: { $0.path == path }) {
+            entries.removeAll { $0.path == path }
+            entries.append(SHA256Hasher.Entry(path: path, sha256: try SHA256Hasher.hex(ofFile: engine.root.appending(path: path))))
+        }
+        do {
+            try SHA256Hasher.formatSums(entries.sorted { $0.path < $1.path }).write(to: sumsURL, atomically: true, encoding: .utf8)
+        } catch {
+            throw OssoverError.io("cannot write \(sumsURL.path): \(error.localizedDescription)")
+        }
+
+        try updated.save(to: engine.manifestURL)   // the commit point: until here the engine stays eligible and a re-run completes the job
+        log?("engine \(engine.id) now bundles DXMT \(pin.version)")
+        return try Engine.load(root: engine.root)
+    }
+
+    /// rename(2) `source` over `target`: one atomic step, never an in-place write.
+    private static func atomicReplace(_ target: URL, with source: URL) throws {
+        guard Darwin.rename(source.path, target.path) == 0 else {
+            throw OssoverError.io("cannot rename \(source.path) to \(target.path): \(String(cString: strerror(errno)))")
+        }
     }
 
     // MARK: Floors and sums

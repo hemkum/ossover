@@ -78,6 +78,10 @@ struct SettingsView: View {
                         EngineTitle(manifest: engine.manifest)
                         Spacer()
                         if settings.busyEngineID == engine.id { ProgressView().controlSize(.small) }
+                        if let version = settings.dxmtUpdates[engine.id] {
+                            Button("Update DXMT to \(version)") { Task { await settings.updateDXMT(engine, paths: model.paths) } }
+                                .help("Download DXMT \(version) from its pinned source. It takes the place of the DXMT that came with this engine. Quit every game and Steam on this engine first.")
+                        }
                         Button("Verify") { Task { await settings.verify(engine, paths: model.paths) } }
                             .help("Check every engine file against the checksums recorded at install.")
                         Button("Remove…", role: .destructive) { removing = engine }

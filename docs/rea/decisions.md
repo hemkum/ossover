@@ -150,6 +150,30 @@ every "Change" below is still to do.
     `d3dOverrides(pe:)`. Set d3dmetal overrides to `[]` in both; apply `defaultOverrides` / manifest `overrides`
     (and `d3dOverrides(pe:)`) only when the selection's strategy is `.prefixCopy`; remove both `TODO(REA)`
     comments. → L-05, L-20, L-26.
+40. **Change — replace the bundled DXMT on strategy-B engines with a pinned upstream release** (ossover-specific,
+    not CrossOver parity; added and implemented 2026-12-26 with the owner's approval; amends 12(d)). Reason: DXMT 0.80 leaks
+    ColorSync objects on every presented frame. Upstream fixed it in `3Shain/dxmt` commits `a741a3fad1` and
+    `d815f7f4b3`, released in v0.81 (2026-12-08). Rule: an engine qualifies when it has no `dllPathPrepend`,
+    bundles DXMT, and ships its own `lib/wine/x86_64-unix/winemetal.so` plus both PE directories (frankea).
+    `EngineStore.bundledDXMTUpdate` then picks the newest pinned `renderers/dxmt-*.json` that is newer than the
+    bundled version and fits the engine. `engine install` applies it, and `engine update <id>` or the app's
+    "Update DXMT" button applies it to an installed engine. The release's D3D DLLs go to `overlays/<pack id>`
+    (PE only, like the bundle they replace). The winemetal trio (`x86_64-unix/winemetal.so`,
+    `x86_64-windows/winemetal.dll`, `i386-windows/winemetal.dll`) is renamed into `lib/wine`. Under strategy B
+    the prefix's `d3d11`/`dxgi`/`d3d10core` and the engine's winemetal pair therefore come from one release.
+    This removes the U-20 coupling on such an engine (PE and `.so` from one build) and adds a new one: the
+    upstream `winemetal.so` against the engine's own Wine (U-25). Each target is replaced by `rename(2)`, never
+    written in place, so a running process keeps the inode it mapped. `engine update` and the app refuse while a
+    process runs from the engine (CLI `--force` overrides): a process that starts later in a running bottle would
+    load the prefix's old `d3d11`/`dxgi`/`d3d10core` against the new winemetal pair (the 12(c) coupling).
+    `SHA256SUMS` is read before the swap, patched after it, and the manifest is saved last (the commit point).
+    `manifest.version`, the bottle engine stamp (decision 25), does not change. The new bundled `path` changes the
+    strategy-B pack root, so `RendererMaterializer.prepare`
+    copies the new D3D DLLs at each bottle's next start. 12(d) still holds: the engine-bundled pack stays the
+    preferred strategy-B pack, but on such an engine it is now the pinned upstream release. Static evidence for
+    0.81 is in `renderers/dxmt-0.81.json` notes (layout, `minos 15.0`, imports, unchanged `macdrv_` lines). The
+    0.81 `winemetal.so` is `minos 15.0`, above `overlayMinMacOS` (14.0, decision 29). frankea's `minMacOS` is
+    15.0 already. → L-20, L-24, L-60, L-65, U-20, U-25.
 
 ## Sync (`BottleSettings`, `WineServer`/`WineRunner`)
 

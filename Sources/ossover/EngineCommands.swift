@@ -10,7 +10,7 @@ struct EngineCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "engine",
         abstract: "Install, list, verify and remove engines (Wine builds).",
-        subcommands: [List.self, Install.self, Verify.self, Remove.self, ValidateManifest.self])
+        subcommands: [List.self, Install.self, Update.self, Verify.self, Remove.self, ValidateManifest.self])
 
     struct List: AsyncParsableCommand {
         static let configuration = CommandConfiguration(abstract: "Installed engines, or the repository's catalog with --catalog.")
@@ -65,6 +65,30 @@ struct EngineCommand: AsyncParsableCommand {
             progress.finish()
             print("installed \(engine.id) at \(engine.root.path)")
             print("capabilities: " + Format.list(engine.capabilities.enabled))
+        }
+    }
+
+    struct Update: AsyncParsableCommand {
+        static let configuration = CommandConfiguration(
+            abstract: "Replace an engine's bundled DXMT with the newest pinned DXMT release (decision 40).")
+
+        @OptionGroup var global: GlobalOptions
+        @Argument(help: "Engine id.") var id: String
+        @Flag(help: "Update even while processes run from the engine directory (new processes in their bottles then mix old and new DXMT).") var force = false
+
+        func run() async throws {
+            let store = EngineStore(paths: global.paths)
+            let progress = ProgressPrinter(label: "download")
+            let engine: Engine
+            do {
+                engine = try await store.updateBundledDXMT(try store.engine(id), force: force, progress: progress.handler, log: Console.logger)
+            } catch {
+                progress.finish()
+                throw error
+            }
+            progress.finish()
+            print("\(engine.id): bundled DXMT \(engine.manifest.bundledRenderer(.dxmt)?.version ?? "?")")
+            print("each bottle copies the new DXMT DLLs into its prefix at its next start")
         }
     }
 

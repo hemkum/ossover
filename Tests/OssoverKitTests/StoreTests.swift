@@ -242,6 +242,173 @@ private let machOStub = Data([0xcf, 0xfa, 0xed, 0xfe]) + Data(repeating: 0, coun
     }
 }
 
+// ossover-specific (decision 40): a strategy-B engine that ships its own winemetal pair gets a newer
+// pinned DXMT in place of its bundled one, the winemetal trio renamed into lib/wine.
+@Suite struct BundledDXMTUpdateTests {
+    static let peNames = ["d3d10core", "d3d11", "dxgi", "winemetal", "nvapi64", "nvngx"]
+
+    /// The frankea engine as `EngineStore.install` leaves it: Whisky's tree normalised, a Mach-O
+    /// `lib/wine/x86_64-unix/winemetal.so`, a `winemetal.dll` in both PE dirs, sums and manifest saved.
+    static func installedFrankea(paths: OssoverPaths) throws -> Engine {
+        let catalog = try EngineStore.catalog(in: Fixtures.repoRoot.appending(path: "engines"))
+        let manifest = try #require(catalog.first { $0.id == RendererBundleTests.frankeaID })
+        let root = paths.engine(manifest.id)
+        try RendererBundleTests.whiskyTree(at: root)
+        let lib = root.appending(path: manifest.paths.libWine)
+        try touch(lib.appending(path: "x86_64-unix/winemetal.so"), machOStub + Data("frankea 0.80 so".utf8))
+        try touch(lib.appending(path: "x86_64-unix/ntdll.so"), machOStub + Data("ntdll".utf8))
+        try touch(lib.appending(path: "x86_64-windows/winemetal.dll"), "MZ frankea 0.80 x64")
+        try touch(lib.appending(path: "i386-windows/winemetal.dll"), "MZ frankea 0.80 x86")
+        let installed = try EngineStore.normalizeBundledRenderers(manifest, root: root)
+        try EngineIntegrity.writeSums(root: root, to: root.appending(path: Engine.sha256sumsFileName))
+        try installed.save(to: root.appending(path: Engine.manifestFileName))
+        return try EngineStore(paths: paths).engine(manifest.id)
+    }
+
+    /// A release asset shaped like `dxmt-v0.81.tar.gz` (`v<version>/{x86_64,aarch64}-unix`,
+    /// `{x86_64,i386,aarch64}-windows`, marked PEs), built with /usr/bin/tar, and its file:// pin.
+    static func fakeRelease(in dir: URL, version: String) throws -> RendererPackManifest {
+        let top = "v\(version)"
+        let src = dir.appending(path: "src/\(top)")
+        try touch(src.appending(path: "x86_64-unix/winemetal.so"), machOStub + Data("upstream \(version) so".utf8))
+        try touch(src.appending(path: "aarch64-unix/winemetal.so"), machOStub)
+        for arch in ["x86_64-windows", "aarch64-windows"] {
+            for name in peNames { try touch(src.appending(path: "\(arch)/\(name).dll"), PEBuiltinMarkTests.marked + Data("\(arch) \(name) \(version)".utf8)) }
+        }
+        for name in peNames.prefix(4) { try touch(src.appending(path: "i386-windows/\(name).dll"), PEBuiltinMarkTests.marked + Data("i386 \(name) \(version)".utf8)) }
+        let archive = dir.appending(path: "dxmt-\(top).tar.gz")
+        let tar = Process()
+        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        tar.arguments = ["-czf", archive.path, "-C", dir.appending(path: "src").path, top]
+        tar.environment = ["COPYFILE_DISABLE": "1"]
+        try tar.run()
+        tar.waitUntilExit()
+        #expect(tar.terminationStatus == 0)
+        let shipped = try RendererStore.catalog(in: Fixtures.repoRoot.appending(path: "renderers"))
+        var pin = try #require(shipped.first { $0.id == "dxmt-0.81" })
+        pin.id = "dxmt-\(version)"
+        pin.version = version
+        let bytes = try Data(contentsOf: archive)
+        pin.source = ArtifactSource(url: archive, sha256: SHA256Hasher.hex(of: bytes), size: Int64(bytes.count),
+                                    license: "LGPL-2.1-or-later", extract: ExtractSpec(strip: 1, into: "wine"))
+        return pin
+    }
+
+    @Test("only a strategy-B engine with its own winemetal pair and an older bundled DXMT is offered the newest pin")
+    func eligibility() throws {
+        let home = try Fixtures.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let engine = try Self.installedFrankea(paths: OssoverPaths(home: home))
+        let catalog = try RendererStore.catalog(in: Fixtures.repoRoot.appending(path: "renderers"))
+        #expect(EngineStore.bundledDXMTUpdate(for: engine, catalog: catalog)?.id == "dxmt-0.81")
+        #expect(EngineStore.bundledDXMTUpdate(for: engine, catalog: catalog.filter { $0.id != "dxmt-0.81" }) == nil, "0.80 is not newer")
+
+        var current = engine.manifest
+        current.bundledRenderers[0].version = "0.81"
+        #expect(EngineStore.bundledDXMTUpdate(for: Engine(root: engine.root, manifest: current), catalog: catalog) == nil)
+
+        var prepend = engine.manifest
+        prepend.capabilities.dllPathPrepend = true
+        #expect(EngineStore.bundledDXMTUpdate(for: Engine(root: engine.root, manifest: prepend), catalog: catalog) == nil, "strategy C engines shadow winemetal by path")
+
+        try FileManager.default.removeItem(at: engine.unixLibDir.appending(path: "winemetal.so"))
+        #expect(EngineStore.bundledDXMTUpdate(for: engine, catalog: catalog) == nil, "no own winemetal.so")
+    }
+
+    @Test("an update swaps the winemetal trio by rename, moves the D3D DLLs to overlays/<pack id> and records it")
+    func update() async throws {
+        let home = try Fixtures.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = OssoverPaths(home: home)
+        let engine = try Self.installedFrankea(paths: paths)
+        let pin = try Self.fakeRelease(in: home.appending(path: "release"), version: "0.81")
+        let lib = engine.libWine
+        let old = try EngineStore.winemetalTrio.map { try Data(contentsOf: lib.appending(path: $0)) }
+        let mapped = try EngineStore.winemetalTrio.map { try FileHandle(forReadingFrom: lib.appending(path: $0)) }
+        defer { for handle in mapped { try? handle.close() } }
+
+        let lines = LineCollector()
+        let updated = try await EngineStore(paths: paths).updateBundledDXMT(engine, catalog: [pin], log: { lines.append($0) })
+
+        let overlay = engine.root.appending(path: "overlays/dxmt-0.81")
+        let fm = FileManager.default
+        #expect(RendererStore.layout(ofWineDir: overlay) == RendererLayout(unix: [], pe: Self.peNames.map { "\($0).dll" }.sorted(),
+                                                                         pe32: Self.peNames.prefix(4).map { "\($0).dll" }.sorted()))
+        #expect(!fm.fileExists(atPath: overlay.appending(path: "x86_64-unix").path), "PE only, like the bundle it replaces")
+        #expect(!fm.fileExists(atPath: overlay.appending(path: "aarch64-windows").path))
+        let release = home.appending(path: "release/src/v0.81")
+        for path in EngineStore.winemetalTrio {
+            let have = try Data(contentsOf: lib.appending(path: path)), want = try Data(contentsOf: release.appending(path: path))
+            #expect(have == want, "\(path)")
+        }
+        for (index, handle) in mapped.enumerated() {
+            #expect(try handle.readToEnd() == old[index], "\(EngineStore.winemetalTrio[index]): the old inode survives, not an in-place write")
+        }
+        #expect(try fm.contentsOfDirectory(atPath: lib.appending(path: "x86_64-windows").path).allSatisfy { !$0.hasSuffix(".tmp") })
+        #expect(try fm.contentsOfDirectory(atPath: paths.engines.path).filter { $0.hasPrefix(".") }.isEmpty, "the staging sibling is gone")
+        #expect(fm.fileExists(atPath: engine.root.appending(path: "overlays/dxmt/x86_64-windows/d3d11.dll").path), "the old overlay stays")
+
+        let report = try EngineIntegrity.verify(root: updated.root, sumsFile: updated.sha256sumsURL)
+        #expect(report.ok && report.unlisted.isEmpty, "\(report.summary)")
+        let bundled = try #require(updated.manifest.bundledRenderer(.dxmt))
+        #expect(bundled.version == "0.81")
+        #expect(bundled.path == "overlays/dxmt-0.81")
+        #expect(bundled.builtinMarked == true)
+        #expect(updated.manifest.version == engine.manifest.version, "the bottle engine stamp stays")
+        #expect(updated.manifest.displayName.contains("DXMT 0.81") && !updated.manifest.displayName.contains("DXMT 0.80"))
+        #expect(updated.manifest.notes.last?.contains("decision 40") == true)
+        #expect(try EngineStore(paths: paths).engine(engine.id) == updated)
+        #expect(lines.lines.contains { $0.contains("bundled dxmt: 0.80 → 0.81") })
+
+        // The bundled pack now resolves from the new overlay.
+        let pack = try #require(RendererResolver.bundledPacks(engine: updated).first { $0.kind == .dxmt })
+        #expect(pack.root.standardizedFileURL.path == overlay.standardizedFileURL.path && pack.missingFiles.isEmpty)
+
+        await #expect(throws: OssoverError.self) { try await EngineStore(paths: paths).updateBundledDXMT(updated, catalog: [pin]) }
+    }
+
+    @Test("an update interrupted before the manifest save completes on a re-run")
+    func interruptedUpdateCompletes() async throws {
+        let home = try Fixtures.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = OssoverPaths(home: home)
+        let engine = try Self.installedFrankea(paths: paths)
+        let pin = try Self.fakeRelease(in: home.appending(path: "release"), version: "0.81")
+        _ = try await EngineStore.replaceBundledDXMT(root: engine.root, manifest: engine.manifest, pack: pin, archive: try #require(pin.source?.url))
+
+        let stale = try EngineStore(paths: paths).engine(engine.id)
+        #expect(stale.manifest.bundledRenderer(.dxmt)?.version == "0.80")
+        #expect(EngineStore.bundledDXMTUpdate(for: stale, catalog: [pin])?.id == "dxmt-0.81", "still offered until the manifest is saved")
+        let updated = try await EngineStore(paths: paths).updateBundledDXMT(stale, catalog: [pin])
+        let report = try EngineIntegrity.verify(root: updated.root, sumsFile: updated.sha256sumsURL)
+        #expect(report.ok, "\(report.summary)")
+        #expect(updated.manifest.bundledRenderer(.dxmt)?.version == "0.81")
+        #expect(updated.manifest.bundledRenderer(.dxmt)?.path == "overlays/dxmt-0.81")
+    }
+
+    @Test("an update is refused while a process runs from the engine, unless forced")
+    func updateRefusedWhileInUse() async throws {
+        let home = try Fixtures.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = OssoverPaths(home: home)
+        let engine = try Self.installedFrankea(paths: paths)
+        let pin = try Self.fakeRelease(in: home.appending(path: "release"), version: "0.81")
+        // A symlink: a copied platform binary is killed at launch, and ps shows argv[0] as launched.
+        let sleeper = engine.root.appending(path: "ossover-test-sleep")
+        try FileManager.default.createSymbolicLink(at: sleeper, withDestinationURL: URL(fileURLWithPath: "/bin/sleep"))
+        let process = Process()
+        process.executableURL = sleeper
+        process.arguments = ["30"]
+        try process.run()
+        defer { process.terminate() }
+
+        await #expect(throws: OssoverError.self) { try await EngineStore(paths: paths).updateBundledDXMT(engine, catalog: [pin]) }
+        #expect(try EngineStore(paths: paths).engine(engine.id).manifest.bundledRenderer(.dxmt)?.version == "0.80")
+        let forced = try await EngineStore(paths: paths).updateBundledDXMT(engine, force: true, catalog: [pin])
+        #expect(forced.manifest.bundledRenderer(.dxmt)?.version == "0.81")
+    }
+}
+
 @Suite struct CodeSignTests {
     static let appleInfo = """
         Executable=/x/libd3dshared.dylib

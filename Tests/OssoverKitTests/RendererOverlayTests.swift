@@ -116,3 +116,54 @@ import Testing
         }
     }
 }
+
+// ossover-specific (decision 40): an engine whose bundled DXMT moves to a new overlay directory
+// (EngineStore's DXMT update) gets the new D3D DLLs copied at the bottle's next prepare.
+@Suite struct BundledOverlayMoveTests {
+    static func overlay(at root: URL, tag: String) throws {
+        for (dir, names) in [("x86_64-windows", ["d3d10core", "d3d11", "dxgi", "winemetal"]), ("i386-windows", ["d3d10core", "d3d11", "dxgi", "winemetal"])] {
+            for name in names {
+                let url = root.appending(path: "\(dir)/\(name).dll")
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try (PEBuiltinMarkTests.marked + Data("\(tag) \(dir) \(name)".utf8)).write(to: url)
+            }
+        }
+    }
+
+    @Test("a bundled DXMT whose manifest path moves is placed again at the next prepare (strategy B)")
+    func movedOverlayIsPlacedAgain() throws {
+        let home = try Fixtures.temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let paths = OssoverPaths(home: home)
+        let root = paths.engine("e")
+        try Self.overlay(at: root.appending(path: "overlays/dxmt"), tag: "0.80")
+        try Self.overlay(at: root.appending(path: "overlays/dxmt-0.81"), tag: "0.81")
+        var manifest = Fixtures.manifest(id: "e", capabilities: Fixtures.crossOver)
+        manifest.bundledRenderers = [BundledRenderer(kind: .dxmt, version: "0.80", path: "overlays/dxmt", layout: RendererStore.layout(ofWineDir: root.appending(path: "overlays/dxmt")), builtinMarked: true)]
+        let before = Engine(root: root, manifest: manifest)
+        manifest.bundledRenderers = [BundledRenderer(kind: .dxmt, version: "0.81", path: "overlays/dxmt-0.81", layout: RendererStore.layout(ofWineDir: root.appending(path: "overlays/dxmt-0.81")), builtinMarked: true)]
+        let after = Engine(root: root, manifest: manifest)
+
+        let layout = paths.bottleLayout("b")
+        try GPTKPackLayoutTests.touch(layout.systemReg, "WINE REGISTRY Version 2")
+        try FileManager.default.createDirectory(at: layout.system32, withIntermediateDirectories: true)
+        let bottle = Bottle(name: "b", engineID: "e", settings: BottleSettings(renderer: .dxmt))
+        func prepare(_ engine: Engine) throws -> Materialization {
+            let selection = try RendererResolver.resolve(choice: .dxmt, engine: engine, packs: RendererResolver.bundledPacks(engine: engine))
+            #expect(selection.strategy == .prefixCopy)
+            return try RendererMaterializer.prepare(bottle: bottle, layout: layout, engine: engine, selection: selection)
+        }
+
+        let first = try prepare(before)
+        #expect(first.placed.count == 6)
+        #expect(try prepare(before).notes.contains { $0.hasSuffix("overlay already in place") })
+
+        let moved = try prepare(after)
+        #expect(moved.notes.contains { $0.contains("replaced the dxmt overlay") })
+        #expect(moved.placed.count == 6 && moved.placed.allSatisfy { $0.source.contains("/overlays/dxmt-0.81/") })
+        #expect(RendererMaterializer.state(layout: layout)?.packRoot == root.appending(path: "overlays/dxmt-0.81", directoryHint: .isDirectory).path)
+        let d3d11 = try Data(contentsOf: layout.system32.appending(path: "d3d11.dll"))
+        #expect(d3d11.suffix(Data("0.81 x86_64-windows d3d11".utf8).count) == Data("0.81 x86_64-windows d3d11".utf8))
+        #expect(!PEBuiltinMark.isMarked(d3d11), "strategy B strips the mark")
+    }
+}

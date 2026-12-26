@@ -28,7 +28,9 @@ struct LibraryView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if model.library.isEmpty {
+                if model.library.isEmpty && model.isLoading {
+                    ProgressView("Loading your games").frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if model.library.isEmpty {
                     ContentUnavailableView {
                         Label("No games yet", systemImage: "gamecontroller")
                     } description: {
@@ -62,7 +64,9 @@ struct LibraryView: View {
     @ViewBuilder
     private var grid: some View {
         let entries = shown
-        if entries.isEmpty {
+        if entries.isEmpty && model.isLoading && filter == .epic && query.isEmpty {
+            ProgressView("Loading your games").frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if entries.isEmpty {
             if query.isEmpty {
                 ContentUnavailableView("No games here", systemImage: "line.3.horizontal.decrease.circle",
                                        description: Text("No game matches the filter \(filter.rawValue)."))

@@ -29,7 +29,8 @@ extension LibraryItem.Source {
 /// What the app needs from OssoverKit. The views call only this, through AppModel.
 protocol KitBridge: Sendable {
     func isSetupComplete(paths: OssoverPaths) -> Bool
-    func loadLibrary(paths: OssoverPaths) async throws -> [LibraryEntry]
+    /// `includeEpic: false` skips the Epic list, which waits on Epic's servers.
+    func loadLibrary(paths: OssoverPaths, includeEpic: Bool) async throws -> [LibraryEntry]
     @discardableResult
     func play(_ entry: LibraryEntry, paths: OssoverPaths) async throws -> RunningProgram
 }
@@ -65,11 +66,12 @@ struct LiveBridge: KitBridge {
         !paths.installedEngineIDs().isEmpty
     }
 
-    func loadLibrary(paths: OssoverPaths) async throws -> [LibraryEntry] {
+    func loadLibrary(paths: OssoverPaths, includeEpic: Bool) async throws -> [LibraryEntry] {
         // Add each new GameSource (Steam, Epic, the user's own files) to this list.
         // LocalGameSource comes before BottleProgramsSource: it gives the same ids with the exe icon as cover.
-        await LibraryIndex(paths: paths, sources: [LocalGameSource(paths: paths), BottleProgramsSource(paths: paths), EpicLibrarySource(paths: paths),
-                                                   SteamLibrarySource(paths: paths)]).items(log: Self.log)
+        let epic: [any GameSource] = includeEpic ? [EpicLibrarySource(paths: paths)] : []
+        return await LibraryIndex(paths: paths, sources: [LocalGameSource(paths: paths), BottleProgramsSource(paths: paths)] + epic
+                                      + [SteamLibrarySource(paths: paths)]).items(log: Self.log)
     }
 
     /// Starts the game and returns when Wine runs. The game's output goes to its log file.

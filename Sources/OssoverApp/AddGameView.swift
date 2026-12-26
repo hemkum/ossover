@@ -79,8 +79,9 @@ struct AddGameView: View {
         Task {
             await done.close()
             guard addedID != nil else { return }
-            await model.reload()
+            // The new game shows after the reload's first pass. The Epic pass can take a minute.
             model.selection = .library
+            await model.reload()
         }
     }
 }

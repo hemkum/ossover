@@ -187,6 +187,11 @@ public struct RendererStore: Sendable {
             .map { try RendererPackManifest.load(from: $0) }
     }
 
+    /// The bundled `renderers/*.json` (`ResourceLocator`), empty when none is found.
+    public static func shippedCatalog() -> [RendererPackManifest] {
+        (try? ResourceLocator.require()).flatMap { try? catalog(in: ResourceLocator.renderers(in: $0)) } ?? []
+    }
+
     /// `licenses/apple-gptk-<pack id>.json`.
     public func licenceRecordURL(for packID: String) -> URL {
         paths.licenses.appending(path: LicenceRecord.fileName(forPack: packID))

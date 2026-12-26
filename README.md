@@ -79,8 +79,8 @@ been done; nothing here is estimated.
 | What | State |
 |---|---|
 | **The Witcher 3: Wild Hunt 4.04** (Steam `next-gen` branch, DirectX 11 exe) | **Runs, playable.** Reaches the main menu and in-game in an ossover bottle on the bootstrap engine with DXMT and msync, fetched as a Steam depot with no Steam client in the bottle. Benchmark numbers: **pending**. |
-| DXMT (Direct3D 11 → Metal) | Default renderer. Confirmed as the D3D11 provider inside a bottle by a probe (adapter reported as Apple M5 Pro, wined3d never loaded). DXMT 0.80 has no geometry-shader stream output (logged 7× at The Witcher 3's first launch), so some effects may be missing. |
-| DXVK-macOS (Direct3D 11 → Vulkan → MoltenVK) | Optional pack, kept for the benchmark matrix. Not for playing The Witcher 3: MoltenVK lacks transform feedback, so sirens, rotfiends and hounds are invisible (DXMT 0.80 shares this gap: no stream output either; D3DMetal is the only macOS path that has it). |
+| DXMT (Direct3D 11 → Metal) | Default renderer. Confirmed as the D3D11 provider inside a bottle by a probe (adapter reported as Apple M5 Pro, wined3d never loaded). DXMT 0.80 has no geometry-shader stream output (logged 7× at The Witcher 3's first launch), so some effects may be missing. ossover replaces the bootstrap engine's DXMT 0.80 with upstream DXMT 0.81 at install, or through Settings → Update DXMT: 0.80 leaks ColorSync objects every frame, and in a 15-minute BALL x PIT run on 0.81 the ColorSyncProfile count stayed at 14 and memory stayed near 2 GB (on 0.80 it grew by about 45 MB per minute). |
+| DXVK-macOS (Direct3D 11 → Vulkan → MoltenVK) | Optional pack, kept for the benchmark matrix. Not for playing The Witcher 3: MoltenVK lacks transform feedback, so sirens, rotfiends and hounds are invisible (DXMT shares this gap: no stream output either; D3DMetal is the only macOS path that has it). |
 | D3DMetal (Apple Game Porting Toolkit) | **User-import only.** `ossover renderer import-gptk <dmg>` from the disk image you download from Apple after accepting their licence; never downloaded or redistributed by ossover. Needs the own engine (`WINEDLLPATH_PREPEND`), so not usable on the bootstrap engine yet. |
 | Own engine (`x64-ossover-cx26.3-r1`, built from CodeWeavers' LGPL sources) | Build, package and gate scripts in [`engine/`](engine/); build in progress, **not yet packaged**. |
 | DirectX 12 | **Not yet.** |
@@ -93,7 +93,7 @@ been done; nothing here is estimated.
 
 - **Engine.** An x86_64 WoW64 Wine build, run under Rosetta 2, installed from a manifest in [`engines/`](engines/)
   that pins the download URL and SHA-256. Today's bootstrap engine is frankea's Whisky Libraries v4.6.4-beta.1
-  (Wine 11.16 + the CrossOver 26.3 LGPL patch set + DXMT 0.80). The own engine is to be built in [`engine/`](engine/) from
+  (Wine 11.16 + the CrossOver 26.3 LGPL patch set + DXMT 0.80, which ossover replaces with DXMT 0.81). The own engine is to be built in [`engine/`](engine/) from
   the CrossOver 26.3.0 LGPL source tarball (Wine 11.0 plus CodeWeavers' macOS hacks: msync, `macdrv_functions`, the
   D3DMetal host hooks) with three small patches. Capabilities (`msync`, `esync`, `wow64`, `macdrvExports`,
   `dllPathPrepend`, `d3dmetalHost`) are probed from the binaries at install, not taken on trust from the manifest.
@@ -185,7 +185,7 @@ using [REA](https://github.com/morluto/rea) and Ghidra, inside the limits of Cod
 dyld traces, Mach-O surfaces, the plain-text Perl launcher and bottle templates, and a deep dive into the LGPL Wine
 binaries and sources. The proprietary GUI, the `.pyc` tooling and `cxcompatdb.so` were never decompiled and nothing was
 copied. The result is an evidence ledger of 82 rows, each marked observed, inferred or unknown with its authority and
-evidence IDs, and 39 design decisions that cite them ([`docs/rea/`](docs/rea/)). The raw REA and shell records behind
+evidence IDs, and 40 design decisions that cite them ([`docs/rea/`](docs/rea/)). The raw REA and shell records behind
 the ledger are not in the git tree: they are published as the GitHub Release asset
 `docs-rea-evidence-crossover-26.3.0.tar.xz` (+ `.sha256`); extract it into `docs/rea/evidence/` to resolve the
 `evidence/…` citations.

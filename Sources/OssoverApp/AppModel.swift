@@ -45,6 +45,11 @@ final class AppModel {
     let bridge: any KitBridge
 
     var library: [LibraryEntry] = []
+    /// True while a `reload` runs. Legendary can take a minute to refresh the Epic list.
+    var isLoading: Bool { loadsRunning > 0 }
+    private var loadsRunning = 0
+    /// Counts reloads, so a slow older reload cannot overwrite a newer one.
+    private var loadGeneration = 0
     var selection: SidebarItem? = .library
     var showSetup = false
     var showReport = false
@@ -83,8 +88,24 @@ final class AppModel {
     }
 
     func reload() async {
+        loadsRunning += 1
+        defer { loadsRunning -= 1 }
+        loadGeneration += 1
+        let generation = loadGeneration
         do {
-            library = try await bridge.loadLibrary(paths: paths)
+            // Epic's list waits on Epic's servers (25 to 51 s seen), so the other games show first.
+            // The Epic games already shown stay until the new Epic list arrives.
+            let quick = try await bridge.loadLibrary(paths: paths, includeEpic: false)
+            if generation == loadGeneration {
+                library = (quick + library.filter { $0.source == .epic }).sorted(by: LibraryIndex.titleOrder)
+            }
+            let full = try await bridge.loadLibrary(paths: paths, includeEpic: true)
+            if generation == loadGeneration {
+                library = full
+            } else {
+                // A newer reload owns the other games. Keep only this Epic list, so start()'s auto-play finds Epic ids.
+                library = (library.filter { $0.source != .epic } + full.filter { $0.source == .epic }).sorted(by: LibraryIndex.titleOrder)
+            }
             LiveBridge.log("library: \(library.count) games")
         } catch {
             errorMessage = "Could not read the library. \(error.localizedDescription)"

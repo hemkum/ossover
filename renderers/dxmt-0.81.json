@@ -1,0 +1,31 @@
+{
+  "schema": "ossover.renderer-pack/1",
+  "id": "dxmt-0.81",
+  "kind": "dxmt",
+  "version": "0.81",
+  "source": {
+    "url": "https://github.com/3Shain/dxmt/releases/download/v0.81/dxmt-v0.81.tar.gz",
+    "sha256": "476e59eccd974c3dc74510ea8a9d8d923684414ff1a67c3c76d919cc05eccbe3",
+    "size": 35092578,
+    "license": "LGPL-2.1-or-later",
+    "extract": { "strip": 1, "into": "wine" }
+  },
+  "builtinMarked": true,
+  "requires": {
+    "wineMin": "10.18",
+    "macdrvExports": true
+  },
+  "layout": {
+    "unix": ["winemetal.so"],
+    "pe": ["d3d10core.dll", "d3d11.dll", "dxgi.dll", "winemetal.dll", "nvapi64.dll", "nvngx.dll"],
+    "pe32": ["d3d10core.dll", "d3d11.dll", "dxgi.dll", "winemetal.dll"]
+  },
+  "overrides": ["dxgi,d3d11,d3d10core=n,b"],
+  "notes": [
+    "DXMT 0.81 release asset (3Shain/dxmt, released 2026-12-08). Layout confirmed 2026-12-26 with `tar tzf` on the 35,092,578-byte asset: v0.81/x86_64-unix/winemetal.so, v0.81/aarch64-unix/winemetal.so, v0.81/x86_64-windows/{d3d10core,d3d11,dxgi,winemetal,nvapi64,nvngx}.dll, v0.81/i386-windows/{d3d10core,d3d11,dxgi,winemetal}.dll, v0.81/aarch64-windows/{d3d10core,d3d11,dxgi,winemetal,nvapi64,nvngx}.dll. strip 1 into wine/ gives wine/x86_64-unix etc. directly. The aarch64-* directories are not in the layout; an x86_64 engine never loads them.",
+    "The PE DLLs carry the `Wine builtin DLL` DOS-stub mark at offset 0x40 (REA L-25). Strategy B copies only d3d11/dxgi/d3d10core into the prefix, mark stripped, with `overrides`; strategy C prepends wine/ and applies no override (decisions 12, 15, 39).",
+    "x86_64-unix/winemetal.so: Mach-O x86_64, LC_BUILD_VERSION minos 15.0 sdk 15.1. It links the same libraries as the 0.80 copy inside the frankea engine (@rpath winemac.so and ntdll.so, system frameworks, libsqlite3, libz, libncurses, libxml2, libc++), imports only _NtSetEvent from ntdll and dlsyms macdrv_functions (REA L-60/L-61). Every macdrv_ line in src/winemetal/unix/winemetal_unix.c is identical between v0.80 and v0.81 (source diff).",
+    "Why 0.81: 0.80 leaks ColorSync objects on every presented frame. Upstream fixed it in commits a741a3fad1 and d815f7f4b3, both in v0.81. On a strategy-B engine that ships its own winemetal pair (frankea), EngineStore replaces the bundled DXMT with this pin: the D3D DLLs go to overlays/dxmt-0.81 and the winemetal trio is renamed into lib/wine, so the PE DLLs and winemetal.so come from one release (decision 40; runtime check U-25).",
+    "Licence: LGPL-2.1-or-later from this release (0.80 and earlier were MIT). ossover downloads the asset from upstream at install time and does not redistribute it."
+  ]
+}

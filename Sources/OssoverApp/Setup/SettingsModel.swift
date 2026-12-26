@@ -15,6 +15,8 @@ final class SettingsModel {
     private(set) var verifyResults: [String: String] = [:]
     /// The engine that a check or a removal works on now.
     private(set) var busyEngineID: String?
+    /// Engine id to the newer pinned DXMT version it can take (decision 40).
+    private(set) var dxmtUpdates: [String: String] = [:]
 
     private(set) var d3dmetal: [RendererPack] = []
     private(set) var importing = false
@@ -32,6 +34,10 @@ final class SettingsModel {
         let installed = Set(engines.map(\.id))
         let catalog = (try? ResourceLocator.require()).flatMap { try? EngineStore.catalog(in: ResourceLocator.engines(in: $0)) } ?? []
         available = catalog.filter { $0.source.isPinned && !installed.contains($0.id) }
+        let renderers = RendererStore.shippedCatalog()
+        dxmtUpdates = engines.reduce(into: [:]) { out, engine in
+            out[engine.id] = EngineStore.bundledDXMTUpdate(for: engine, catalog: renderers)?.version
+        }
         d3dmetal = RendererStore(paths: paths).list(log: LiveBridge.log).filter { $0.kind == .d3dmetal }
         do {
             defaults = try BottleDefaults.load(paths: paths)?.settings ?? BottleSettings()
@@ -70,6 +76,20 @@ final class SettingsModel {
             verifyResults[engine.id] = "The check did not run. \(error.localizedDescription)"
         }
         busyEngineID = nil
+    }
+
+    /// Replaces the engine's bundled DXMT with the newer pinned release.
+    func updateDXMT(_ engine: Engine, paths: OssoverPaths) async {
+        busyEngineID = engine.id
+        do {
+            let updated = try await EngineStore(paths: paths).updateBundledDXMT(engine, log: { LiveBridge.log("engine update: \($0)") })
+            let version = updated.manifest.bundledRenderer(.dxmt)?.version ?? "?"
+            verifyResults[engine.id] = "DXMT \(version) is in place. Each bottle copies the new files at its next start."
+        } catch {
+            verifyResults[engine.id] = "DXMT was not updated. \(error.localizedDescription)"
+        }
+        busyEngineID = nil
+        reload(paths: paths)
     }
 
     /// Bottles that stop working when `engine` goes away.
